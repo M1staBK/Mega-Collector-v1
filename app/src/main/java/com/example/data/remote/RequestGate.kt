@@ -26,7 +26,7 @@ class RequestGate(private val policy: () -> RequestPolicy, private val clock: ()
     private var nextStartAt = 0L
     private val skipped = HashSet<Long>()   // tickets of calls cancelled while queued
 
-    // Extra gap learnt from the server: doubles each time it says "too many requests", shrinks a little
+    // Extra gap learnt from the server: doubles (up to 2 s) each time it says "too many requests", shrinks a little
     // with every request it accepts. So the queue finds a pace the server takes instead of guessing one.
     private var learntGapMs = 0L
 
@@ -76,11 +76,19 @@ class RequestGate(private val policy: () -> RequestPolicy, private val clock: ()
         }
     }
 
-    /** The server said "too many requests": nobody in this queue starts for [ms], and the pace slows down. */
+    /**
+     * The server said "too many requests": nobody in this queue starts for [ms], and the pace slows down.
+     * A server usually refuses several in-flight requests at the same moment; that counts as one
+     * refusal, so the pace slows down once, not once per request caught in it.
+     */
     fun coolDown(ms: Long) {
         lock.withLock {
-            nextStartAt = maxOf(nextStartAt, clock() + ms)
-            learntGapMs = (if (learntGapMs == 0L) FIRST_LEARNT_GAP_MS else learntGapMs * 2).coerceAtMost(MAX_LEARNT_GAP_MS)
+            val now = clock()
+            val alreadyCoolingDown = nextStartAt > now
+            nextStartAt = maxOf(nextStartAt, now + ms)
+            if (!alreadyCoolingDown) {
+                learntGapMs = (if (learntGapMs == 0L) FIRST_LEARNT_GAP_MS else learntGapMs * 2).coerceAtMost(MAX_LEARNT_GAP_MS)
+            }
             changed.signalAll()
         }
     }
@@ -97,7 +105,7 @@ class RequestGate(private val policy: () -> RequestPolicy, private val clock: ()
 
     private companion object {
         const val FIRST_LEARNT_GAP_MS = 400L
-        const val MAX_LEARNT_GAP_MS = 5_000L
+        const val MAX_LEARNT_GAP_MS = 2_000L
         const val MIN_LEARNT_GAP_MS = 20L
 
         fun nowMs(): Long = System.nanoTime() / 1_000_000L

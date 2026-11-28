@@ -11,9 +11,9 @@ import java.net.URLEncoder
 object ImageCdn {
     private const val HOST = "https://wsrv.nl/"
 
-    fun resized(url: String, widthPx: Int): String {
+    fun resized(url: String, widthPx: Int, quality: Int = 80): String {
         if (!url.startsWith("http")) return url
-        val params = "w=$widthPx&output=webp&q=80"
+        val params = "w=$widthPx&output=webp&q=$quality"
         return when {
             url.startsWith(HOST) && url.contains("&w=") -> url
             url.startsWith(HOST) -> "$url&$params"

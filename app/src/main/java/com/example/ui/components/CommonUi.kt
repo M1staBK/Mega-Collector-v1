@@ -141,9 +141,11 @@ fun buildMlbbCardImageRequest(
 ): ImageRequest {
     val reqW = if (compact) 420 else 768
     val reqH = if (compact) 600 else 1100
-    // Small cards (binder, lists) load a resized copy; the full card view keeps the original art.
+    // Every card picture comes through the image CDN: small cards as a small copy, the full card view as a
+    // sharp 1100 px one. So the phone itself never downloads pictures from mlbbdex.com, and that server's
+    // request limit is left entirely to the skin sync and API calls.
     val builder = ImageRequest.Builder(context.applicationContext)
-        .data(if (compact) ImageCdn.resized(url, reqW) else url)
+        .data(if (compact) ImageCdn.resized(url, reqW) else ImageCdn.resized(url, reqH, quality = 90))
         .addHeader("User-Agent", "Mozilla/5.0 (Linux; Android 14) MegaCollector/3.0")
         .addHeader("Accept", "image/webp,image/png,image/jpeg,*/*")
         .size(reqW, reqH)

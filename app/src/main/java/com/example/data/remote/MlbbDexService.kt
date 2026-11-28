@@ -33,9 +33,9 @@ object MlbbDexClient {
     private const val BASE_URL = "https://mlbbdex.com/"
 
     /**
-     * mlbbdex.com answers bursts with HTTP 429 (several requests at once tripped it after about 89, one at a
-     * time never did), so its queue lets 2 run at once, at least 150 ms apart. The card pictures come
-     * from the same server and wait in the same queue.
+     * mlbbdex.com refuses with HTTP 429 (and Retry-After: 2-3 s) after about 85 quick requests, so its
+     * queue lets 2 run at once, at least 150 ms apart, and slows down further if it is refused. Card
+     * pictures come through the image CDN (ImageCdn), so this queue only carries the API calls.
      */
     fun declareRequestLimits() {
         RequestGates.declare(
