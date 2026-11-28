@@ -13,6 +13,12 @@ import java.util.concurrent.TimeUnit
 
 class MegaCollectorApplication : Application(), ImageLoaderFactory {
 
+    override fun onCreate() {
+        super.onCreate()
+        // Daily background refresh at a fixed time of day (see DailySyncScheduler)
+        runCatching { com.example.data.sync.DailySyncScheduler.schedule(this) }
+    }
+
     override fun newImageLoader(): ImageLoader {
         val httpCacheDir = File(cacheDir, "mlbb_http_cache").apply { mkdirs() }
         val coilDiskCacheDir = File(cacheDir, "mlbb_card_art_cache").apply { mkdirs() }

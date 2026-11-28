@@ -1178,6 +1178,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val rank = _metaState.value.rankFilter
         _metaState.update { it.copy(isLoading = true, errorMessage = null) }
         viewModelScope.launch {
+            // The list saved on the phone shows up at once; the fresh one replaces it when it arrives.
+            if (!force && _metaState.value.heroes.isEmpty()) {
+                roneRepository.fetchMetaHeroStats(rank, uiState.value.catalog, forceRefresh = false, cacheOnly = true)
+                    .onSuccess { saved ->
+                        _metaState.update {
+                            if (it.rankFilter == rank && it.heroes.isEmpty()) it.copy(heroes = saved, isLoading = false) else it
+                        }
+                    }
+            }
             roneRepository.fetchMetaHeroStats(rank, uiState.value.catalog, forceRefresh = force)
                 .onSuccess { heroes ->
                     _metaState.update {
@@ -1187,7 +1196,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 .onFailure { err ->
                     _metaState.update {
                         if (it.rankFilter == rank) {
-                            it.copy(isLoading = false, errorMessage = err.localizedMessage ?: "Could not load the meta right now.")
+                            it.copy(
+                                isLoading = false,
+                                errorMessage = if (it.heroes.isEmpty()) {
+                                    err.localizedMessage ?: "Could not load the meta right now."
+                                } else {
+                                    null
+                                }
+                            )
                         } else {
                             it
                         }

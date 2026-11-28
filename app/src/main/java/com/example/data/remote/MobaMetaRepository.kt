@@ -24,6 +24,7 @@ import org.json.JSONObject
 import retrofit2.Retrofit
 import retrofit2.http.GET
 import retrofit2.http.Url
+import java.io.File
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
@@ -46,7 +47,17 @@ interface MobaMetaApi {
  * replace this source for counters and builds. Tiers use MLBBDex's published formula:
  * score = win rate + a quarter of the ban rate.
  */
-class MobaMetaRepository(@Suppress("unused") private val context: Context) {
+class MobaMetaRepository(
+    private val context: Context,
+    /** True for the daily background sync: always ask the server instead of using the saved copy. */
+    private val alwaysFresh: Boolean = false
+) {
+
+    private val diskDir: File by lazy { File(context.applicationContext.filesDir, "meta_cache").apply { mkdirs() } }
+    private val diskTtlMs = 26L * 60L * 60L * 1000L
+
+    private fun diskFile(path: String): File =
+        File(diskDir, "${path.hashCode().toUInt().toString(16)}_${path.length}.json")
 
     private val api: MobaMetaApi by lazy {
         val okHttp = OkHttpClient.Builder()
@@ -97,7 +108,26 @@ class MobaMetaRepository(@Suppress("unused") private val context: Context) {
 
     // ------------------------------------------------------------------ http
 
-    private suspend fun getJson(path: String): JSONObject = withContext(Dispatchers.IO) {
+    /**
+     * Every answer is also saved on the phone. A saved copy younger than 26 hours is used straight away
+     * (instant screens), a stale copy is used when the network fails (works offline), and
+     * [cacheOnly] reads the saved copy of any age so a screen can open before the network answers.
+     */
+    private suspend fun getJson(
+        path: String,
+        forceNetwork: Boolean = false,
+        cacheOnly: Boolean = false
+    ): JSONObject = withContext(Dispatchers.IO) {
+        val file = diskFile(path)
+        if (cacheOnly) {
+            if (file.exists()) runCatching { return@withContext JSONObject(file.readText()) }
+            throw IllegalStateException("Nothing saved on this phone yet")
+        }
+        if (!forceNetwork && !alwaysFresh && file.exists() &&
+            System.currentTimeMillis() - file.lastModified() < diskTtlMs
+        ) {
+            runCatching { return@withContext JSONObject(file.readText()) }
+        }
         var last: Exception? = null
         for (base in baseUrls) {
             try {
@@ -106,6 +136,7 @@ class MobaMetaRepository(@Suppress("unused") private val context: Context) {
                 if (json.optInt("code", 0) != 0) {
                     throw IllegalStateException(json.optString("message", "The MLBB data service reported an error"))
                 }
+                runCatching { file.writeText(raw) }
                 return@withContext json
             } catch (e: CancellationException) {
                 throw e
@@ -113,6 +144,8 @@ class MobaMetaRepository(@Suppress("unused") private val context: Context) {
                 last = e
             }
         }
+        // offline or the server is down: use the saved copy, however old
+        if (file.exists()) runCatching { return@withContext JSONObject(file.readText()) }
         throw last ?: IllegalStateException("The MLBB data service did not answer")
     }
 
@@ -152,9 +185,9 @@ class MobaMetaRepository(@Suppress("unused") private val context: Context) {
 
     private fun laneParam(lane: String): String = lane.lowercase(Locale.US)
 
-    private suspend fun loadProfiles(force: Boolean): Map<Int, HeroProfile> {
+    private suspend fun loadProfiles(force: Boolean, cacheOnly: Boolean = false): Map<Int, HeroProfile> {
         profilesCache?.let { if (!force && fresh(it.atMs)) return it.value }
-        val json = getJson("/heroes/positions?size=300&index=1&lang=en")
+        val json = getJson("/heroes/positions?size=300&index=1&lang=en", forceNetwork = force, cacheOnly = cacheOnly)
         val map = LinkedHashMap<Int, HeroProfile>()
         for (rec in json.records()) {
             val data = rec.optJSONObject("data") ?: continue
@@ -184,7 +217,7 @@ class MobaMetaRepository(@Suppress("unused") private val context: Context) {
             )
         }
         if (map.isEmpty()) throw IllegalStateException("The hero list came back empty")
-        profilesCache = Timed(System.currentTimeMillis(), map)
+        if (!cacheOnly) profilesCache = Timed(System.currentTimeMillis(), map)
         return map
     }
 
@@ -220,17 +253,20 @@ class MobaMetaRepository(@Suppress("unused") private val context: Context) {
     suspend fun fetchMetaHeroStats(
         rank: MetaRankFilter,
         @Suppress("UNUSED_PARAMETER") catalog: List<SkinCatalogItem>,
-        forceRefresh: Boolean = false
+        forceRefresh: Boolean = false,
+        cacheOnly: Boolean = false
     ): Result<List<MetaHeroStats>> = runCatching {
         val key = rank.apiParam
         rankCache[key]?.let { if (!forceRefresh && fresh(it.atMs)) return@runCatching it.value }
 
         // The hero list (roles and lanes) and the rank list load at the same time
         val (profiles, json) = coroutineScope {
-            val profilesD = async { runCatching { loadProfiles(forceRefresh) }.getOrDefault(emptyMap()) }
+            val profilesD = async { runCatching { loadProfiles(forceRefresh, cacheOnly) }.getOrDefault(emptyMap()) }
             val rankD = async {
                 getJson(
-                    "/heroes/rank?days=7&rank=${rank.apiParam}&sort_field=win_rate&sort_order=desc&size=200&index=1&lang=en"
+                    "/heroes/rank?days=7&rank=${rank.apiParam}&sort_field=win_rate&sort_order=desc&size=200&index=1&lang=en",
+                    forceNetwork = forceRefresh,
+                    cacheOnly = cacheOnly
                 )
             }
             profilesD.await() to rankD.await()
@@ -298,7 +334,7 @@ class MobaMetaRepository(@Suppress("unused") private val context: Context) {
                 iconUrl = r.icon
             )
         }
-        rankCache[key] = Timed(System.currentTimeMillis(), result)
+        if (!cacheOnly) rankCache[key] = Timed(System.currentTimeMillis(), result)
         result
     }
 
