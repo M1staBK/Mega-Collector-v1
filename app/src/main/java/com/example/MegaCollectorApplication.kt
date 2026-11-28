@@ -5,6 +5,8 @@ import coil.ImageLoader
 import coil.ImageLoaderFactory
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
+import com.example.data.remote.MlbbDexClient
+import com.example.data.remote.MobaMetaRepository
 import com.example.data.remote.RateLimitInterceptor
 import okhttp3.Cache
 import okhttp3.Dispatcher
@@ -16,6 +18,10 @@ class MegaCollectorApplication : Application(), ImageLoaderFactory {
 
     override fun onCreate() {
         super.onCreate()
+        // Each server gets its own request queue, paced to stay under its rate limit (see RequestGate).
+        // Declared first, before any image or API request goes out.
+        MlbbDexClient.declareRequestLimits()
+        MobaMetaRepository.declareRequestLimits()
         // Daily background refresh at a fixed time of day (see DailySyncScheduler)
         runCatching { com.example.data.sync.DailySyncScheduler.schedule(this) }
     }

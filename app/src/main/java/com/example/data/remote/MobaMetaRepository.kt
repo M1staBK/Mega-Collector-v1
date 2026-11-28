@@ -79,11 +79,25 @@ class MobaMetaRepository(
             .create(MobaMetaApi::class.java)
     }
 
-    private val baseUrls = listOf(
-        "https://arena.fastapicloud.dev/api",
-        "https://arena.rone.dev/api",
-        "https://arena-hv.fastapicloud.dev/api"
-    )
+    private val baseUrls = BASE_URLS
+
+    companion object {
+        private val BASE_URLS = listOf(
+            "https://arena.fastapicloud.dev/api",
+            "https://arena.rone.dev/api",
+            "https://arena-hv.fastapicloud.dev/api"
+        )
+
+        /**
+         * Each mirror gets its own queue: up to 4 requests at once (a hero page needs 5 to 7), at least
+         * 100 ms apart, so opening heroes quickly doesn't flood the server.
+         */
+        fun declareRequestLimits() {
+            BASE_URLS.forEach { url ->
+                RequestGates.declare(java.net.URI(url).host, RequestPolicy(minIntervalMs = 100L, maxInFlight = 4))
+            }
+        }
+    }
 
     /** Mirrors in the order to try them: the one that answered last time first, so a dead mirror costs one wait, not one per request. */
     private fun mirrorsInOrder(): List<String> {

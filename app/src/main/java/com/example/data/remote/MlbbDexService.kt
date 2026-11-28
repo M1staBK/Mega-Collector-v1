@@ -32,6 +32,18 @@ interface MlbbDexApi {
 object MlbbDexClient {
     private const val BASE_URL = "https://mlbbdex.com/"
 
+    /**
+     * mlbbdex.com answers bursts with HTTP 429 (several requests at once tripped it after about 89, one at a
+     * time never did), so its queue lets 2 run at once, at least 150 ms apart. The card pictures come
+     * from the same server and wait in the same queue.
+     */
+    fun declareRequestLimits() {
+        RequestGates.declare(
+            java.net.URI(BASE_URL).host,
+            RequestPolicy(minIntervalMs = 150L, maxInFlight = 2)
+        )
+    }
+
     val api: MlbbDexApi by lazy {
         val logging = HttpLoggingInterceptor().apply {
             level = HttpLoggingInterceptor.Level.BASIC
