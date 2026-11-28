@@ -98,6 +98,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.draw.clip
 import android.content.Context
 import com.example.R
+import com.example.data.remote.ImageCdn
 import com.example.model.BadgeIconStyle
 import com.example.model.SkinRarity
 import com.example.ui.theme.CollectorTheme
@@ -140,8 +141,9 @@ fun buildMlbbCardImageRequest(
 ): ImageRequest {
     val reqW = if (compact) 420 else 768
     val reqH = if (compact) 600 else 1100
+    // Small cards (binder, lists) load a resized copy; the full card view keeps the original art.
     val builder = ImageRequest.Builder(context.applicationContext)
-        .data(url)
+        .data(if (compact) ImageCdn.resized(url, reqW) else url)
         .addHeader("User-Agent", "Mozilla/5.0 (Linux; Android 14) MegaCollector/3.0")
         .addHeader("Accept", "image/webp,image/png,image/jpeg,*/*")
         .size(reqW, reqH)
@@ -166,7 +168,7 @@ fun buildMlbbSquareImageRequest(
 ): ImageRequest {
     val targetPx = if (compact) 380 else 680
     val builder = ImageRequest.Builder(context.applicationContext)
-        .data(url)
+        .data(ImageCdn.resized(url, targetPx))
         .addHeader("User-Agent", "Mozilla/5.0 (Linux; Android 14) MegaCollector/3.0")
         .addHeader("Accept", "image/webp,image/png,image/jpeg,*/*")
         .size(targetPx, targetPx)

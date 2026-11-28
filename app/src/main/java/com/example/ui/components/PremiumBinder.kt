@@ -125,8 +125,9 @@ fun PremiumBinder(
     // Load the pictures of the pages around the current one ahead of time.
     LaunchedEffect(cur, pages) {
         val loader = Coil.imageLoader(context.applicationContext)
-        val first = (cur - 2).coerceAtLeast(1)
-        val last = (cur + 3).coerceAtMost(pageCount)
+        // a small window, so the visible page isn't queued behind dozens of off-screen pictures
+        val first = (cur - 1).coerceAtLeast(1)
+        val last = (cur + 2).coerceAtMost(pageCount)
         for (leaf in first..last) {
             pages.getOrNull(leaf - 1)?.forEach { card ->
                 loader.enqueue(buildMlbbCardImageRequest(context, card.imageUrl, crossfadeMs = 0, compact = true))

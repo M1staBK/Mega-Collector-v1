@@ -79,10 +79,18 @@ class MobaMetaRepository(
     }
 
     private val baseUrls = listOf(
+        "https://arena.fastapicloud.dev/api",
         "https://arena.rone.dev/api",
-        "https://arena-hv.fastapicloud.dev/api",
-        "https://arena.fastapicloud.dev/api"
+        "https://arena-hv.fastapicloud.dev/api"
     )
+
+    /** Mirrors in the order to try them: the one that answered last time first, so a dead mirror costs one wait, not one per request. */
+    private fun mirrorsInOrder(): List<String> {
+        val good = lastGoodBase
+        return if (good == null) baseUrls else listOf(good) + (baseUrls - good)
+    }
+
+    @Volatile private var lastGoodBase: String? = null
 
     private class Timed<T>(val atMs: Long, val value: T)
 
@@ -129,13 +137,14 @@ class MobaMetaRepository(
             runCatching { return@withContext JSONObject(file.readText()) }
         }
         var last: Exception? = null
-        for (base in baseUrls) {
+        for (base in mirrorsInOrder()) {
             try {
                 val raw = api.get(base + path).string()
                 val json = JSONObject(raw)
                 if (json.optInt("code", 0) != 0) {
                     throw IllegalStateException(json.optString("message", "The MLBB data service reported an error"))
                 }
+                lastGoodBase = base
                 runCatching { file.writeText(raw) }
                 return@withContext json
             } catch (e: CancellationException) {
