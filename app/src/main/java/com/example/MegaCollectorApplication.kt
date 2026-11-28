@@ -5,6 +5,7 @@ import coil.ImageLoader
 import coil.ImageLoaderFactory
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
+import com.example.data.remote.RateLimitInterceptor
 import okhttp3.Cache
 import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
@@ -34,6 +35,7 @@ class MegaCollectorApplication : Application(), ImageLoaderFactory {
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(25, TimeUnit.SECONDS)
             .retryOnConnectionFailure(true)
+            .addInterceptor(RateLimitInterceptor())
             .addNetworkInterceptor { chain ->
                 val response = chain.proceed(chain.request())
                 val existingCacheControl = response.header("Cache-Control")

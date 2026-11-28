@@ -70,6 +70,7 @@ class MobaMetaRepository(
                     .build()
                 chain.proceed(req)
             }
+            .addInterceptor(RateLimitInterceptor(maxRetries = 2))
             .build()
         Retrofit.Builder()
             .baseUrl("https://arena.rone.dev/")

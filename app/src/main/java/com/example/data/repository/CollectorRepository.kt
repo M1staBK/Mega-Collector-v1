@@ -124,62 +124,34 @@ class CollectorRepository(
 
             // 3) Fetch every hero's full skin list + illustrations/images.skins with retries so zero heroes drop
             if (allHeroes.isNotEmpty()) {
-                val semaphore = Semaphore(4)
+                // mlbbdex.com answers bursts with HTTP 429, so only two heroes load at a time
+                val semaphore = Semaphore(2)
                 val heroList = allHeroes.values.toList()
                 val chunks = heroList.chunked(16)
                 var processedHeroes = 0
+                val missedHeroes = ArrayList<ParsedHeroRef>()
 
                 for (chunk in chunks) {
-                    val batchSkins = coroutineScope {
+                    val results = coroutineScope {
                         chunk.map { hero ->
-                            async {
-                                semaphore.withPermit {
-                                    var parsed: List<SkinCatalogItem> = emptyList()
-                                    for (attempt in 0 until 3) {
-                                        if (attempt > 0) delay(300L * attempt)
-                                        val rawDetail = runCatching {
-                                            MlbbDexClient.api.getHeroDetail(hero.slug).string()
-                                        }.getOrNull()
-                                        if (rawDetail != null) {
-                                            val candidate = SkinJsonParser.parseHeroDetailSkins(
-                                                rawJson = rawDetail,
-                                                fallbackHeroName = hero.name,
-                                                fallbackRole = hero.role
-                                            )
-                                            if (candidate.isNotEmpty()) {
-                                                parsed = candidate
-                                                break
-                                            }
-                                        }
-                                    }
-                                    parsed
-                                }
-                            }
-                        }.awaitAll().flatten()
+                            async { semaphore.withPermit { hero to fetchHeroSkins(hero) } }
+                        }.awaitAll()
                     }
                     processedHeroes += chunk.size
-
-                    for (skin in batchSkins) {
-                        val existing = collectedById[skin.id]
-                        if (existing == null) {
-                            collectedById[skin.id] = skin
-                        } else {
-                            // Merge best available artwork URL & proper hero capitalization
-                            val bestImage = skin.imageUrl.ifBlank { existing.imageUrl }
-                            val bestRarity = if (skin.rawTier != "Common") skin.rarity else existing.rarity
-                            val bestTier = if (skin.rawTier != "Common") skin.rawTier else existing.rawTier
-                            collectedById[skin.id] = skin.copy(
-                                imageUrl = bestImage,
-                                rarity = bestRarity,
-                                rawTier = bestTier
-                            )
-                        }
-                    }
+                    results.filter { it.second.isEmpty() }.forEach { missedHeroes.add(it.first) }
+                    results.forEach { (_, skins) -> skins.forEach { mergeSkin(collectedById, it) } }
 
                     onProgress(
                         collectedById.size,
                         "Importing ${collectedById.size} skins ($processedHeroes/${heroList.size} heroes)..."
                     )
+                }
+
+                // Last pass, one hero at a time, for heroes the site turned away above
+                for ((index, hero) in missedHeroes.withIndex()) {
+                    onProgress(collectedById.size, "Retrying ${hero.name} (${index + 1}/${missedHeroes.size})...")
+                    delay(1_500L)
+                    fetchHeroSkins(hero).forEach { mergeSkin(collectedById, it) }
                 }
             }
 
@@ -213,6 +185,38 @@ class CollectorRepository(
         } catch (e: Exception) {
             Result.failure(e)
         }
+    }
+
+    /** One hero's skins from mlbbdex, tried 3 times; empty when the site never answered. */
+    private suspend fun fetchHeroSkins(hero: ParsedHeroRef): List<SkinCatalogItem> {
+        for (attempt in 0 until 3) {
+            if (attempt > 0) delay(2_000L * attempt)
+            val rawDetail = runCatching {
+                MlbbDexClient.api.getHeroDetail(hero.slug).string()
+            }.getOrNull() ?: continue
+            val parsed = SkinJsonParser.parseHeroDetailSkins(
+                rawJson = rawDetail,
+                fallbackHeroName = hero.name,
+                fallbackRole = hero.role
+            )
+            if (parsed.isNotEmpty()) return parsed
+        }
+        return emptyList()
+    }
+
+    /** Adds a skin, or merges it into the copy already found: best artwork URL and the most specific tier. */
+    private fun mergeSkin(collectedById: MutableMap<String, SkinCatalogItem>, skin: SkinCatalogItem) {
+        val existing = collectedById[skin.id]
+        if (existing == null) {
+            collectedById[skin.id] = skin
+            return
+        }
+        val specific = skin.rawTier != "Common"
+        collectedById[skin.id] = skin.copy(
+            imageUrl = skin.imageUrl.ifBlank { existing.imageUrl },
+            rarity = if (specific) skin.rarity else existing.rarity,
+            rawTier = if (specific) skin.rawTier else existing.rawTier
+        )
     }
 
     suspend fun verifyPackReadyToRip(

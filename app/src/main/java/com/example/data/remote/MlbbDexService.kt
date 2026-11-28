@@ -46,6 +46,7 @@ object MlbbDexClient {
                     .build()
                 chain.proceed(request)
             }
+            .addInterceptor(RateLimitInterceptor())
             .addInterceptor(logging)
             .build()
 
