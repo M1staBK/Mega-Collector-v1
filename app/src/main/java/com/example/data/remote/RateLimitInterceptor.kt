@@ -27,7 +27,11 @@ class RateLimitInterceptor(
             } finally {
                 gate.leave()
             }
-            if (response.code != TOO_MANY_REQUESTS || attempt >= maxRetries) return response
+            if (response.code != TOO_MANY_REQUESTS) {
+                gate.accepted()
+                return response
+            }
+            if (attempt >= maxRetries) return response
             val waitMs = retryAfterMs(response) ?: (firstWaitMs shl attempt)
             response.close()
             gate.coolDown(waitMs.coerceAtMost(maxWaitMs))

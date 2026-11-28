@@ -26,6 +26,10 @@ class RequestGate(private val policy: () -> RequestPolicy, private val clock: ()
     private var nextStartAt = 0L
     private val skipped = HashSet<Long>()   // tickets of calls cancelled while queued
 
+    // Extra gap learnt from the server: doubles each time it says "too many requests", shrinks a little
+    // with every request it accepts. So the queue finds a pace the server takes instead of guessing one.
+    private var learntGapMs = 0L
+
     /** Waits for this request's turn; [isCanceled] lets a cancelled call leave the queue. */
     fun enter(isCanceled: () -> Boolean) {
         lock.withLock {
@@ -42,7 +46,7 @@ class RequestGate(private val policy: () -> RequestPolicy, private val clock: ()
                         serving++
                         while (skipped.remove(serving)) serving++
                         inFlight++
-                        nextStartAt = now + p.minIntervalMs
+                        nextStartAt = now + p.minIntervalMs + learntGapMs
                         changed.signalAll()
                         return
                     }
@@ -65,13 +69,24 @@ class RequestGate(private val policy: () -> RequestPolicy, private val clock: ()
         }
     }
 
-    /** The server said "too many requests": nobody in this queue starts for [ms]. */
+    /** The server accepted a request: ease the learnt gap back down a little. */
+    fun accepted() {
+        lock.withLock {
+            learntGapMs = if (learntGapMs < MIN_LEARNT_GAP_MS) 0L else learntGapMs * 9 / 10
+        }
+    }
+
+    /** The server said "too many requests": nobody in this queue starts for [ms], and the pace slows down. */
     fun coolDown(ms: Long) {
         lock.withLock {
             nextStartAt = maxOf(nextStartAt, clock() + ms)
+            learntGapMs = (if (learntGapMs == 0L) FIRST_LEARNT_GAP_MS else learntGapMs * 2).coerceAtMost(MAX_LEARNT_GAP_MS)
             changed.signalAll()
         }
     }
+
+    /** Current extra gap between requests, learnt from "too many requests" answers. */
+    val currentLearntGapMs: Long get() = lock.withLock { learntGapMs }
 
     /** Called with the lock held. */
     private fun skip(ticket: Long) {
@@ -81,6 +96,10 @@ class RequestGate(private val policy: () -> RequestPolicy, private val clock: ()
     }
 
     private companion object {
+        const val FIRST_LEARNT_GAP_MS = 400L
+        const val MAX_LEARNT_GAP_MS = 5_000L
+        const val MIN_LEARNT_GAP_MS = 20L
+
         fun nowMs(): Long = System.nanoTime() / 1_000_000L
     }
 }

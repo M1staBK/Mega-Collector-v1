@@ -37,7 +37,9 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -124,27 +126,30 @@ class CollectorRepository(
 
             // 3) Fetch every hero's full skin list + illustrations/images.skins with retries so zero heroes drop
             if (allHeroes.isNotEmpty()) {
-                // mlbbdex.com answers bursts with HTTP 429, so only two heroes load at a time
+                // mlbbdex.com's request queue (RequestGate) does the pacing; two at a time keeps it busy.
+                // No batches: each hero is merged and counted as soon as it arrives, so the progress moves
+                // one hero at a time and one slow hero never holds up the others.
                 val semaphore = Semaphore(2)
                 val heroList = allHeroes.values.toList()
-                val chunks = heroList.chunked(16)
                 var processedHeroes = 0
                 val missedHeroes = ArrayList<ParsedHeroRef>()
+                val mergeLock = Mutex()
 
-                for (chunk in chunks) {
-                    val results = coroutineScope {
-                        chunk.map { hero ->
-                            async { semaphore.withPermit { hero to fetchHeroSkins(hero) } }
-                        }.awaitAll()
-                    }
-                    processedHeroes += chunk.size
-                    results.filter { it.second.isEmpty() }.forEach { missedHeroes.add(it.first) }
-                    results.forEach { (_, skins) -> skins.forEach { mergeSkin(collectedById, it) } }
-
-                    onProgress(
-                        collectedById.size,
-                        "Importing ${collectedById.size} skins ($processedHeroes/${heroList.size} heroes)..."
-                    )
+                coroutineScope {
+                    heroList.map { hero ->
+                        async {
+                            val skins = semaphore.withPermit { fetchHeroSkins(hero) }
+                            mergeLock.withLock {
+                                if (skins.isEmpty()) missedHeroes.add(hero)
+                                skins.forEach { mergeSkin(collectedById, it) }
+                                processedHeroes++
+                                onProgress(
+                                    collectedById.size,
+                                    "Importing ${collectedById.size} skins ($processedHeroes/${heroList.size} heroes)..."
+                                )
+                            }
+                        }
+                    }.awaitAll()
                 }
 
                 // Last pass, one hero at a time, for heroes the site turned away above
