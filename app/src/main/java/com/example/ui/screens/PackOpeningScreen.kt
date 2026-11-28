@@ -67,6 +67,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -82,14 +83,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -115,6 +116,7 @@ import com.example.model.PackSatinTheme
 import com.example.model.SkinRarity
 import com.example.ui.components.BoosterPack3DMesh
 import com.example.ui.components.PackMeshTextureCache
+import com.example.ui.components.PackTearPath
 import com.example.ui.components.BoosterPouchPhysics
 import com.example.ui.components.BoosterPouchShape
 import com.example.ui.components.CardBackView
@@ -141,7 +143,6 @@ import kotlinx.coroutines.sync.withPermit
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
-import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
@@ -154,48 +155,21 @@ internal data class AngledTearGeometry(
     val peelDirY: Float
 )
 
-internal fun computeAngledTearGeometry(
-    startNormY: Float,
-    dragDeltaX: Float,
-    dragDeltaY: Float,
-    baseSplitYRatio: Float = 0.24f
-): AngledTearGeometry {
-    val totalDist = hypot(dragDeltaX, dragDeltaY)
-    val leftToRight = dragDeltaX >= 0f
-    if (totalDist < 6f) {
-        return AngledTearGeometry(
-            leftYRatio = baseSplitYRatio,
-            rightYRatio = baseSplitYRatio,
-            angleDeg = 0f,
-            leftToRight = true,
-            peelDirX = 1f,
-            peelDirY = -0.65f
-        )
-    }
-
-    val safeDx = if (abs(dragDeltaX) < 18f) {
-        if (dragDeltaX >= 0f) 18f else -18f
-    } else {
-        dragDeltaX
-    }
-    val rawSlope = (dragDeltaY / safeDx).coerceIn(-0.34f, 0.34f)
-    val centerY = (baseSplitYRatio + (startNormY - baseSplitYRatio) * 0.35f).coerceIn(0.16f, 0.34f)
-    val halfSpan = 0.5f * rawSlope
-    val leftY = (centerY - halfSpan).coerceIn(0.10f, 0.44f)
-    val rightY = (centerY + halfSpan).coerceIn(0.10f, 0.44f)
-    val angleDeg = Math.toDegrees(atan2((rightY - leftY).toDouble(), 1.0)).toFloat().coerceIn(-38f, 38f)
-
-    val normVy = dragDeltaY / totalDist
-    val peelDirX = if (leftToRight) 1f else -1f
-    val peelDirY = (-0.68f + normVy * 0.45f).coerceIn(-1.25f, 0.15f)
-
+/**
+ * The tear's overall shape for the pack tilt and the prompt pill: the heights at both ends of the traced
+ * line and the direction it tears in. (The mesh itself follows the whole traced line.)
+ */
+internal fun PackTearPath.toGeometry(): AngledTearGeometry {
+    val leftY = heightAt(0f)
+    val rightY = heightAt(1f)
+    val dirX = if (direction >= 0) 1f else -1f
     return AngledTearGeometry(
         leftYRatio = leftY,
         rightYRatio = rightY,
-        angleDeg = angleDeg,
-        leftToRight = leftToRight,
-        peelDirX = peelDirX,
-        peelDirY = peelDirY
+        angleDeg = Math.toDegrees(atan2((rightY - leftY).toDouble(), 1.0)).toFloat(),
+        leftToRight = dirX > 0f,
+        peelDirX = dirX,
+        peelDirY = -0.68f
     )
 }
 
@@ -1250,19 +1224,18 @@ private fun PackTearStage(
     var tornCommitted by remember(keySeed) { mutableStateOf(false) }
     var isDraggingRotate by remember(keySeed) { mutableStateOf(false) }
 
-    // 2D Finger-Swipe Angle Tracking State
-    var startNormY by remember(keySeed) { mutableFloatStateOf(0.24f) }
+    // The tear line is traced by the finger: torn parts stay where they tore, the edge gets its own roughness
+    val tearPath = remember(keySeed) { PackTearPath() }
+    val flyAnim = remember(keySeed) { Animatable(0f) }
     var cumulativeDragX by remember(keySeed) { mutableFloatStateOf(0f) }
-    var cumulativeDragY by remember(keySeed) { mutableFloatStateOf(0f) }
     var tearStripSize by remember(keySeed) { mutableStateOf(IntSize.Zero) }
-
-    val tearGeometry = remember(startNormY, cumulativeDragX, cumulativeDragY) {
-        computeAngledTearGeometry(
-            startNormY = startNormY,
-            dragDeltaX = cumulativeDragX,
-            dragDeltaY = cumulativeDragY
-        )
+    // After the finger lets go (or the tear is committed) the rest of the line runs straight on from the tip
+    LaunchedEffect(tearPath) {
+        snapshotFlow { tearAnim.value }.collect { progress ->
+            if (tearPath.direction != 0) tearPath.advance((progress / 0.8f).coerceIn(0f, 1f), tearPath.tipHeight)
+        }
     }
+    val tearGeometry = tearPath.toGeometry()
 
     val pulseTransition = rememberInfiniteTransition(label = "pack_float")
     val floatOffset by pulseTransition.animateFloat(
@@ -1329,8 +1302,11 @@ private fun PackTearStage(
                     easing = FastOutSlowInEasing
                 )
             )
-            // Let the cards slide up out of the opened pouch before the deck takes over
-            cardRiseAnim.animateTo(1f, tween(durationMillis = 480, easing = FastOutSlowInEasing))
+            // The strip flies off while the cards start sliding up out of the opened pouch
+            val flyOff = launch { flyAnim.animateTo(1f, tween(durationMillis = 560, easing = FastOutSlowInEasing)) }
+            delay(160L)
+            cardRiseAnim.animateTo(1f, tween(durationMillis = 520, easing = FastOutSlowInEasing))
+            flyOff.join()
             delay(120L)
             onRipComplete()
         }
@@ -1343,6 +1319,7 @@ private fun PackTearStage(
         // Tall, sleek TCG booster pack proportions (196 x 368 dp => 1.88:1 ratio)
         val packWidthDp = 288.dp
         val packHeightDp = 368.dp
+        val packHeightPx = packHeightDp.value * density
         val prismCameraDistancePx = remember(density) { maxOf(820f * density, 1600f) }
 
         if (packCount > 1) {
@@ -1559,7 +1536,12 @@ private fun PackTearStage(
                 if (tearProgress > 0.04f) {
                     val rise = (((tearProgress - 0.18f) / 0.82f).coerceIn(0f, 1f) * 0.40f +
                         cardRiseAnim.value * 0.60f)
-                    Box(modifier = Modifier.fillMaxSize().clipToBounds()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            // The cards never reach the crimped bottom: its see-through teeth let them peek out
+                            .drawWithContent { clipRect(bottom = size.height * 0.82f) { this@drawWithContent.drawContent() } }
+                    ) {
                         for (i in 2 downTo 0) {
                             val cardLift = rise * (74f - i * 14f)
                             CardBackView(
@@ -1568,7 +1550,8 @@ private fun PackTearStage(
                                 showTeaserLabel = false,
                                 modifier = Modifier
                                     .align(Alignment.TopCenter)
-                                    .width(220.dp)
+                                    // narrower than the pouch, so the edges don't show past its sides
+                                    .width(196.dp)
                                     .offset(x = ((i - 1) * 4f).dp, y = (112f - cardLift).dp)
                                     .graphicsLayer { rotationZ = (i - 1) * 2.0f * rise }
                             )
@@ -1591,6 +1574,9 @@ private fun PackTearStage(
                     tearPeelDirX = tearGeometry.peelDirX,
                     tearPeelDirY = tearGeometry.peelDirY,
                     tearAngleDeg = tearGeometry.angleDeg,
+                    tearSplitAt = { across -> tearPath.edgeAt(across) },
+                    tearFlyProgress = flyAnim.value,
+                    tearLineGold = StudioGoldBright,
                     pickUpProgress = pickUpProgress,
                     modifier = Modifier.fillMaxSize()
                 )
@@ -1609,9 +1595,8 @@ private fun PackTearStage(
                                         onDragStart = { startOffset ->
                                             onCrinkle()
                                             cumulativeDragX = 0f
-                                            cumulativeDragY = 0f
-                                            val h = tearStripSize.height.coerceAtLeast(1).toFloat()
-                                            startNormY = ((startOffset.y / h) * 0.36f).coerceIn(0.12f, 0.34f)
+                                            // a fresh swipe starts a new line at the finger's height
+                                            if (tearAnim.value < 0.01f) tearPath.start(startOffset.y / packHeightPx)
                                             scope.launch { squashAnim.animateTo(0.28f, tween(70)) }
                                         },
                                         onDragEnd = {
@@ -1629,7 +1614,6 @@ private fun PackTearStage(
                                                         squashAnim.animateTo(0f, spring(dampingRatio = 0.5f))
                                                     }
                                                     cumulativeDragX = 0f
-                                                    cumulativeDragY = 0f
                                                 }
                                             }
                                         },
@@ -1638,23 +1622,29 @@ private fun PackTearStage(
                                                 tearAnim.animateTo(0f)
                                                 squashAnim.animateTo(0f)
                                                 cumulativeDragX = 0f
-                                                cumulativeDragY = 0f
                                             }
                                         }
                                     ) { change, dragAmount ->
                                         change.consume()
                                         cumulativeDragX += dragAmount.x
-                                        cumulativeDragY += dragAmount.y
                                         onCrinkle()
                                         if (!tornCommitted) {
-                                            val travelPx = tearStripSize.width.coerceAtLeast(1) * 0.85f
-                                            val next = (
-                                                tearAnim.value +
-                                                    (abs(dragAmount.x) + abs(dragAmount.y) * 0.25f) / travelPx
-                                                ).coerceIn(0f, 1f)
-                                            scope.launch { tearAnim.snapTo(next) }
-                                            if (next >= 0.97f) {
-                                                commitTear()
+                                            // the direction locks on the first clear sideways move and never flips
+                                            tearPath.lockDirection(cumulativeDragX)
+                                            if (tearPath.direction != 0) {
+                                                val across = change.position.x / tearStripSize.width.coerceAtLeast(1)
+                                                val fingerAlong = tearPath.alongOf(across)
+                                                // the tip goes to the finger: it catches up quickly (starting
+                                                // mid-pack zips to the finger) and never goes back, so moving
+                                                // the finger back just pauses the tear
+                                                val front = (tearPath.front + (fingerAlong - tearPath.front).coerceIn(0f, 0.08f))
+                                                    .coerceAtMost(1f)
+                                                tearPath.advance(front, change.position.y / packHeightPx)
+                                                val next = (front * 0.8f).coerceIn(0f, 1f)
+                                                scope.launch { tearAnim.snapTo(next) }
+                                                if (front >= 0.98f) {
+                                                    commitTear()
+                                                }
                                             }
                                         }
                                     }
@@ -1673,7 +1663,10 @@ private fun PackTearStage(
                                         translationX = tearGeometry.peelDirX * tearProgress * 78f
                                         translationY = tearGeometry.peelDirY * tearProgress * 56f
                                         rotationZ = tearGeometry.angleDeg * 0.35f
-                                        alpha = (1f - tearProgress * 1.25f).coerceIn(0f, 1f)
+                                        // flat on screen, so it fades out as the pack turns away
+                                        val facing = ((abs(cos(Math.toRadians(totalYaw.toDouble()))).toFloat() - 0.55f) / 0.35f)
+                                            .coerceIn(0f, 1f)
+                                        alpha = facing * (1f - tearProgress * 1.25f).coerceIn(0f, 1f)
                                     }
                             ) {
                                 Row(
@@ -1697,82 +1690,7 @@ private fun PackTearStage(
                         }
                     }
 
-                    // Angled Perforated Cut Line, Metallic Foil Cut & Directional Spark Particles
-                    val tearGoldColor = StudioGoldBright
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        val yL = size.height * tearGeometry.leftYRatio
-                        val yR = size.height * tearGeometry.rightYRatio
-
-                        fun pointAt(t: Float): Offset = Offset(
-                            x = size.width * t,
-                            y = yL + (yR - yL) * t
-                        )
-
-                        val dashCount = 16
-                        for (i in 0 until dashCount) {
-                            val t0 = i.toFloat() / dashCount.toFloat()
-                            val t1 = (i + 0.60f) / dashCount.toFloat()
-                            val isCut = if (tearGeometry.leftToRight) t1 <= tearProgress else (1f - t0) <= tearProgress
-                            if (!isCut) {
-                                drawLine(
-                                    color = satinTheme.sheenHighlight.copy(alpha = 0.70f),
-                                    start = pointAt(t0),
-                                    end = pointAt(t1),
-                                    strokeWidth = 2.4f,
-                                    cap = StrokeCap.Round
-                                )
-                            }
-                        }
-
-                        if (tearProgress > 0.01f) {
-                            val cutStartT = if (tearGeometry.leftToRight) 0f else (1f - tearProgress)
-                            val cutEndT = if (tearGeometry.leftToRight) tearProgress else 1f
-                            val pStart = pointAt(cutStartT)
-                            val pEnd = pointAt(cutEndT)
-
-                            drawLine(
-                                brush = Brush.linearGradient(
-                                    colors = listOf(
-                                        Color(0xFFE2E8F0),
-                                        tearGoldColor,
-                                        Color(0xFFF8FAFC)
-                                    ),
-                                    start = pStart,
-                                    end = pEnd
-                                ),
-                                start = pStart,
-                                end = pEnd,
-                                strokeWidth = 8f + tearProgress * 7f,
-                                cap = StrokeCap.Round
-                            )
-
-                            val tip = if (tearGeometry.leftToRight) pEnd else pStart
-                            drawCircle(
-                                color = Color.White.copy(alpha = 0.92f),
-                                radius = 7f + tearProgress * 5f,
-                                center = tip
-                            )
-                            drawCircle(
-                                color = tearGoldColor.copy(alpha = 0.52f),
-                                radius = 15f + tearProgress * 9f,
-                                center = tip
-                            )
-
-                            val angleRad = Math.toRadians(tearGeometry.angleDeg.toDouble())
-                            for (p in 0 until 7) {
-                                val spread = (p - 3) * 0.32
-                                val dist = (14f + p * 8f) * tearProgress
-                                val px = tip.x + tearGeometry.peelDirX * (cos(angleRad + spread) * dist).toFloat()
-                                val py = tip.y + tearGeometry.peelDirY * (abs(sin(angleRad + spread)) * dist + 10f).toFloat()
-                                drawCircle(
-                                    color = if (p % 2 == 0) tearGoldColor else satinTheme.sheenHighlight,
-                                    radius = (4.2f - p * 0.35f).coerceAtLeast(1.6f),
-                                    center = Offset(px, py),
-                                    alpha = (1f - tearProgress * 0.45f).coerceIn(0.25f, 1f)
-                                )
-                            }
-                        }
-                    }
+                    // The cut line is drawn by BoosterPack3DMesh along the real (projected) ripped edge
                 }
             }
         }

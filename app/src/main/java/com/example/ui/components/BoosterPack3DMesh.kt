@@ -9,9 +9,7 @@ import android.graphics.LinearGradient
 import android.graphics.Paint as NativePaint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
-import android.graphics.RectF
 import android.graphics.Shader
-import android.graphics.Typeface
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
@@ -25,7 +23,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
-import com.example.model.MegaPackConfig
 import com.example.model.PackSatinTheme
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
@@ -235,7 +232,8 @@ object PackMeshTextureCache {
         // Centre of the visible pack inside the artwork. The mesh is centred on this, not on the image centre
         val centerU = ((leftU.minOrNull() ?: 0f) + (rightU.maxOrNull() ?: 1f)) * 0.5f
 
-        val backBmp = renderBackSealBitmap(theme, packCount)
+        val midRow = MESH_ROWS / 2
+        val backBmp = PackBackFace.render(theme, packCount, frontBmp, centerU, (rightU[midRow] - leftU[midRow]) / 2f)
 
         // Back silhouette = front silhouette seen from behind, forced fully opaque (no see-through foil)
         val backMaskPixels = IntArray(TARGET_W * TARGET_H)
@@ -447,185 +445,6 @@ object PackMeshTextureCache {
         bmp.setPixels(px, 0, w, 0, 0, w, h)
     }
 
-    private fun renderBackSealBitmap(
-        theme: PackSatinTheme,
-        packCount: Int
-    ): Bitmap {
-        val w = TARGET_W.toFloat()
-        val h = TARGET_H.toFloat()
-        val bmp = Bitmap.createBitmap(TARGET_W, TARGET_H, Bitmap.Config.ARGB_8888)
-        val c = NativeCanvas(bmp)
-
-        val bgPaint = NativePaint(NativePaint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(
-                0f, 0f, w, h,
-                intArrayOf(
-                    theme.baseColor.toArgb(),
-                    Color(0xFF161026).toArgb(),
-                    theme.logoAccent.copy(alpha = 0.56f).toArgb(),
-                    theme.baseColor.toArgb()
-                ),
-                null,
-                Shader.TileMode.CLAMP
-            )
-        }
-        c.drawRect(0f, 0f, w, h, bgPaint)
-
-        // Matching metallic foil side seam trim along left & right edges for watertight gusset blend
-        val edgeTrimLeft = NativePaint().apply {
-            shader = LinearGradient(
-                0f, 0f, 14f, 0f,
-                intArrayOf(theme.baseColor.toArgb(), theme.crestTint.copy(alpha = 0.55f).toArgb(), android.graphics.Color.TRANSPARENT),
-                null,
-                Shader.TileMode.CLAMP
-            )
-        }
-        c.drawRect(0f, 0f, 14f, h, edgeTrimLeft)
-        val edgeTrimRight = NativePaint().apply {
-            shader = LinearGradient(
-                w - 14f, 0f, w, 0f,
-                intArrayOf(android.graphics.Color.TRANSPARENT, theme.crestTint.copy(alpha = 0.55f).toArgb(), theme.baseColor.toArgb()),
-                null,
-                Shader.TileMode.CLAMP
-            )
-        }
-        c.drawRect(w - 14f, 0f, w, h, edgeTrimRight)
-
-        val beamPaint = NativePaint(NativePaint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(
-                0f, h * 0.18f, w, h * 0.82f,
-                intArrayOf(
-                    android.graphics.Color.TRANSPARENT,
-                    theme.crestTint.copy(alpha = 0.24f).toArgb(),
-                    theme.sheenHighlight.copy(alpha = 0.18f).toArgb(),
-                    android.graphics.Color.TRANSPARENT
-                ),
-                null,
-                Shader.TileMode.CLAMP
-            )
-        }
-        c.drawRect(0f, 0f, w, h, beamPaint)
-
-        // Center folded heat-seal back fin spine
-        val finW = 28f
-        val finPaint = NativePaint(NativePaint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(
-                w * 0.5f - finW, 0f, w * 0.5f + finW, 0f,
-                intArrayOf(
-                    android.graphics.Color.TRANSPARENT,
-                    android.graphics.Color.argb(135, 0, 0, 0),
-                    theme.sheenHighlight.copy(alpha = 0.55f).toArgb(),
-                    theme.crestTint.copy(alpha = 0.85f).toArgb(),
-                    android.graphics.Color.argb(145, 0, 0, 0),
-                    android.graphics.Color.TRANSPARENT
-                ),
-                null,
-                Shader.TileMode.CLAMP
-            )
-        }
-        c.drawRect(w * 0.5f - finW, h * 0.09f, w * 0.5f + finW, h * 0.91f, finPaint)
-
-        // Top & bottom crimp heat-seal ribs
-        val crimpBandPaint = NativePaint().apply { color = android.graphics.Color.argb(110, 0, 0, 0) }
-        c.drawRect(0f, 0f, w, h * BoosterPouchPhysics.TOP_CRIMP_FRAC, crimpBandPaint)
-        c.drawRect(0f, h * BoosterPouchPhysics.BOTTOM_CRIMP_FRAC, w, h, crimpBandPaint)
-
-        val ribLight = NativePaint().apply {
-            color = theme.crestTint.copy(alpha = 0.48f).toArgb()
-            strokeWidth = 3f
-        }
-        val ribDark = NativePaint().apply {
-            color = android.graphics.Color.argb(150, 0, 0, 0)
-            strokeWidth = 2.5f
-        }
-        for (i in 1..26) {
-            val rx = i * (w / 27f)
-            c.drawLine(rx, 0f, rx, h * BoosterPouchPhysics.TOP_CRIMP_FRAC, ribLight)
-            c.drawLine(rx + 4f, 0f, rx + 4f, h * BoosterPouchPhysics.TOP_CRIMP_FRAC, ribDark)
-            c.drawLine(rx, h * BoosterPouchPhysics.BOTTOM_CRIMP_FRAC, rx, h, ribLight)
-            c.drawLine(rx + 4f, h * BoosterPouchPhysics.BOTTOM_CRIMP_FRAC, rx + 4f, h, ribDark)
-        }
-
-        // Everything below is squeezed a little so the odds panel always sits inside the pack body
-        c.save()
-        c.scale(0.82f, 1f, w * 0.5f, 0f)
-
-        val cardLeft = 36f
-        val cardRight = w - 36f
-        val cardTop = h * 0.25f
-        val cardBot = h * 0.69f
-        val panelPaint = NativePaint(NativePaint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.argb(226, 11, 8, 22)
-        }
-        val panelBorder = NativePaint(NativePaint.ANTI_ALIAS_FLAG).apply {
-            style = NativePaint.Style.STROKE
-            strokeWidth = 2.6f
-            color = theme.crestTint.copy(alpha = 0.85f).toArgb()
-        }
-        val panelRect = RectF(cardLeft, cardTop, cardRight, cardBot)
-        c.drawRoundRect(panelRect, 20f, 20f, panelPaint)
-        c.drawRoundRect(panelRect, 20f, 20f, panelBorder)
-
-        val titlePaint = NativePaint(NativePaint.ANTI_ALIAS_FLAG).apply {
-            color = theme.crestTint.toArgb()
-            textSize = 18f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            textAlign = NativePaint.Align.CENTER
-        }
-        c.drawText("MEGA COLLECTOR • ${MegaPackConfig.CARDS_PER_PACK} CARDS", w * 0.5f, h * 0.19f, titlePaint)
-
-        val headerPaint = NativePaint(NativePaint.ANTI_ALIAS_FLAG).apply {
-            color = Color(0xFFFACC15).toArgb()
-            textSize = 17f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        }
-        c.drawText("CERTIFIED PULL ODDS", cardLeft + 22f, cardTop + 38f, headerPaint)
-
-        val rowLabelPaint = NativePaint(NativePaint.ANTI_ALIAS_FLAG).apply {
-            color = Color(0xFFE2E8F0).toArgb()
-            textSize = 15.5f
-        }
-        val rowPctPaint = NativePaint(NativePaint.ANTI_ALIAS_FLAG).apply {
-            color = theme.crestTint.toArgb()
-            textSize = 15.5f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            textAlign = NativePaint.Align.RIGHT
-        }
-        val oddsRows = listOf(
-            "1-of-1 Misprint" to "0.005%",
-            "Legend Tier" to "0.01%",
-            "Collector Tier" to "1.0%",
-            "Luckybox Tier" to "3.0%",
-            "Epic Tier" to "8.0%",
-            "Special Tier" to "19.0%",
-            "Uncommon Tier" to "36.0%",
-            "Common Tier" to "32.99%"
-        )
-        oddsRows.forEachIndexed { idx, (label, pct) ->
-            val yPos = cardTop + 72f + idx * 28f
-            c.drawText(label, cardLeft + 22f, yPos, rowLabelPaint)
-            c.drawText(pct, cardRight - 22f, yPos, rowPctPaint)
-        }
-
-        val footerPaint = NativePaint(NativePaint.ANTI_ALIAS_FLAG).apply {
-            color = Color(0xFFCBD5E1).toArgb()
-            textSize = 13f
-            textAlign = NativePaint.Align.CENTER
-        }
-        val badgeText = if (packCount > 1) "${packCount}x BUNDLE • ${theme.label.uppercase()}" else "MLBBDEX • ${theme.label.uppercase()}"
-        c.drawText(badgeText, w * 0.5f, h * 0.76f, footerPaint)
-
-        val barcodeLeft = w * 0.24f
-        val barPaint = NativePaint().apply { color = Color(0xFFF1F5F9).toArgb() }
-        val widths = listOf(4f, 8f, 3f, 6f, 4f, 9f, 3f, 5f, 8f, 3f, 6f, 4f, 3f, 8f, 5f)
-        var bx = barcodeLeft
-        widths.forEach { bw ->
-            c.drawRect(bx, h * 0.79f, bx + bw, h * 0.845f, barPaint)
-            bx += bw + 5f
-        }
-        c.restore()
-        return bmp
-    }
 }
 
 private class MeshRenderBuffers(maxVerts: Int, maxTris: Int) {
@@ -649,6 +468,7 @@ private class MeshRenderBuffers(maxVerts: Int, maxTris: Int) {
     val triMat = IntArray(maxTris)
     val triDepth = FloatArray(maxTris)
     val sortOrder = IntArray(maxTris)
+    val sortKeys = LongArray(maxTris)
 
     val drawVerts = FloatArray(maxVerts * 2)
     val drawTexs = FloatArray(maxVerts * 2)
@@ -686,6 +506,14 @@ fun BoosterPack3DMesh(
     tearPeelDirX: Float = 1f,
     tearPeelDirY: Float = -0.65f,
     tearAngleDeg: Float = 0f,
+    /**
+     * Height of the ripped edge (fraction of pack height) at a position across the pack, traced by the
+     * finger (see [PackTearPath]). When set, the strip peels as a rigid flap, flies off with
+     * [tearFlyProgress], and the cut line is drawn along the real edge.
+     */
+    tearSplitAt: ((Float) -> Float)? = null,
+    tearFlyProgress: Float = 0f,
+    tearLineGold: Color = Color(0xFFF5C542),
     pickUpProgress: Float = 0f,
     lowerPouchDropProgress: Float = 0f,
     modifier: Modifier = Modifier
@@ -703,10 +531,13 @@ fun BoosterPack3DMesh(
 
     val cols = PackMeshTextureCache.MESH_COLS
     val rows = PackMeshTextureCache.MESH_ROWS
-    val maxVerts = 1400
-    val maxTris = 2200
+    // room for the finer grid along a traced tear (TRACED_TEAR_COLS columns instead of MESH_COLS)
+    val maxVerts = 3200
+    val maxTris = 5600
 
     val buf = remember { MeshRenderBuffers(maxVerts, maxTris) }
+    val flap = remember { PackTearFlap() }
+    val tearLine = remember { PackTearLine() }
     val diffusePaint = remember {
         NativePaint(NativePaint.ANTI_ALIAS_FLAG or NativePaint.FILTER_BITMAP_FLAG)
     }
@@ -724,6 +555,9 @@ fun BoosterPack3DMesh(
         val w = size.width
         val h = size.height
         if (w <= 4f || h <= 4f) return@Canvas
+        val traced = tearSplitAt != null
+        if (traced) flap.set(w, h, tearProgress, tearPeelDirX, tearFlyProgress)
+        tearLine.clear()
 
         val camDist = cameraDistancePx.coerceAtLeast(max(w, h) * 3.5f)
         val yawRad = Math.toRadians(yawDeg.toDouble())
@@ -863,11 +697,16 @@ fun BoosterPack3DMesh(
             var mx = xLocal
             var my = yLocal
             var mz = zLocal
-            val mnX = nxL
-            val mnY = nyL
-            val mnZ = nzL
+            var mnX = nxL
+            var mnY = nyL
+            var mnZ = nzL
 
-            if (isTornTopCap && tearProgress > 0.01f) {
+            if (traced && isTornTopCap && tearProgress > 0.01f) {
+                // Torn strip peels as one rigid flap hinged at the tear front, then flies off
+                flap.place(mx, my, mz, mnX, mnY, mnZ, uAlong)
+                mx = flap.x; my = flap.y; mz = flap.z
+                mnX = flap.nx; mnY = flap.ny; mnZ = flap.nz
+            } else if (isTornTopCap && tearProgress > 0.01f) {
                 // Peel detached upper torn strip cleanly away along swipe direction
                 val peel = tearProgress * cutWeight(uAlong)
                 val capAngle = Math.toRadians((peel * (tearAngleDeg * 0.42f + tearPeelDirX * -18f)).toDouble())
@@ -928,7 +767,9 @@ fun BoosterPack3DMesh(
             val facing = abs(rnz).coerceIn(0f, 1f)
             val shade = (0.64f + 0.36f * wrapDiff) * (0.84f + 0.16f * facing)
 
-            val alphaMul = if (isTornTopCap && tearProgress > 0.01f) {
+            val alphaMul = if (traced && isTornTopCap && tearProgress > 0.01f) {
+                flap.alpha()
+            } else if (isTornTopCap && tearProgress > 0.01f) {
                 (1f - cutWeight(uAlong) * ((tearProgress - 0.12f).coerceAtLeast(0f) / 0.88f) * 0.88f).coerceIn(0f, 1f)
             } else if (!isTornTopCap && lowerPouchDropProgress > 0.005f) {
                 (1f - lowerPouchDropProgress * 0.94f).coerceIn(0f, 1f)
@@ -990,11 +831,15 @@ fun BoosterPack3DMesh(
             return Triple(nx / len, ny / len, nz / len)
         }
 
-        fun splitVAt(uNorm: Float): Float =
-            (tearLeftYRatio + (tearRightYRatio - tearLeftYRatio) * uNorm).coerceIn(0.10f, 0.44f)
+        fun splitVAt(uNorm: Float): Float = tearSplitAt?.invoke(uNorm)
+            ?: (tearLeftYRatio + (tearRightYRatio - tearLeftYRatio) * uNorm).coerceIn(0.10f, 0.44f)
 
         val isTearing = tearProgress > 0.01f
         val stride = cols + 1
+        // A traced tear has a finger-made ragged edge, so the torn grids need more columns across
+        val tearCols = if (traced) TRACED_TEAR_COLS else cols
+        val tearStride = tearCols + 1
+        fun tearAlong(uGrid: Float): Float = if (tearPeelDirX >= 0f) uGrid else 1f - uGrid
 
         if (!isTearing) {
             // INTACT PACK: single continuous front, back, side gussets, end caps
@@ -1086,6 +931,20 @@ fun BoosterPack3DMesh(
             }
             emitIntactSideGusset(isRightEdge = false)
             emitIntactSideGusset(isRightEdge = true)
+
+            if (traced) {
+                // Project the guide line where the tear will go, without adding vertices to the mesh
+                for (i in 0..cols) {
+                    val uGrid = i.toFloat() / cols.toFloat()
+                    val v = splitVAt(uGrid)
+                    val uL = sampleEdgeU(tex.rowLeftEdgeU, v)
+                    val uR = sampleEdgeU(tex.rowRightEdgeU, v)
+                    val zLocal = BoosterPouchPhysics.pouchMeshHalfDepthFraction(uGrid, v) * w
+                    val idx = emitVertex(mapX(uL + (uR - uL) * uGrid), (v - 0.5f) * h, zLocal, 0f, 0f, 1f, 0f, 0f, mat = 0)
+                    tearLine.add(buf.projX[idx], buf.projY[idx], tearAlong(uGrid))
+                    vCount--
+                }
+            }
         } else {
             // TORN PACK: Two completely disconnected meshes along splitV (open lower pouch + peeled upper cap)
             val lowerRows = 16
@@ -1095,11 +954,14 @@ fun BoosterPack3DMesh(
                 val start = vCount
                 for (j in 0..rowSteps) {
                     val t = j.toFloat() / rowSteps.toFloat()
-                    for (i in 0..cols) {
-                        val uGrid = i.toFloat() / cols.toFloat()
+                    for (i in 0..tearCols) {
+                        val uGrid = i.toFloat() / tearCols.toFloat()
                         val splitHere = splitVAt(uGrid)
                         val vRaw = if (isUpperCap) splitHere * t else splitHere + (1f - splitHere) * t
-                        val jagAmp = if (!isUpperCap && t < 0.08f) {
+                        // a traced edge already carries its roughness; the fixed sine teeth are for the old tear
+                        val jagAmp = if (traced) {
+                            0f
+                        } else if (!isUpperCap && t < 0.08f) {
                             (1f - t / 0.08f) * sin(uGrid * 34f) * 0.0042f * tearProgress
                         } else if (isUpperCap && t > 0.92f) {
                             ((t - 0.92f) / 0.08f) * sin(uGrid * 34f) * 0.0042f * tearProgress
@@ -1118,18 +980,19 @@ fun BoosterPack3DMesh(
                             yLocal += tearProgress * cw * h * 0.008f * flare
                         }
                         val (nxL, nyL, nzL) = computeMeshNormal(uGrid, v, isFront = true)
-                        emitVertex(
+                        val idx = emitVertex(
                             xLocal, yLocal, zLocal, nxL, nyL, nzL,
                             uTexNorm * frontW, v * frontH,
                             mat = 0, isTornTopCap = isUpperCap, uAlong = uGrid
                         )
+                        if (!isUpperCap && j == 0) tearLine.add(buf.projX[idx], buf.projY[idx], tearAlong(uGrid))
                     }
                 }
                 for (j in 0 until rowSteps) {
-                    for (i in 0 until cols) {
-                        val i00 = start + j * stride + i
-                        emitTriIfVisible(i00, i00 + 1, i00 + stride, mat = 0)
-                        emitTriIfVisible(i00 + 1, i00 + stride + 1, i00 + stride, mat = 0)
+                    for (i in 0 until tearCols) {
+                        val i00 = start + j * tearStride + i
+                        emitTriIfVisible(i00, i00 + 1, i00 + tearStride, mat = 0)
+                        emitTriIfVisible(i00 + 1, i00 + tearStride + 1, i00 + tearStride, mat = 0)
                     }
                 }
             }
@@ -1138,11 +1001,13 @@ fun BoosterPack3DMesh(
                 val start = vCount
                 for (j in 0..rowSteps) {
                     val t = j.toFloat() / rowSteps.toFloat()
-                    for (i in 0..cols) {
-                        val uGrid = i.toFloat() / cols.toFloat()
+                    for (i in 0..tearCols) {
+                        val uGrid = i.toFloat() / tearCols.toFloat()
                         val splitHere = splitVAt(uGrid)
                         val vRaw = if (isUpperCap) splitHere * t else splitHere + (1f - splitHere) * t
-                        val jagAmp = if (!isUpperCap && t < 0.08f) {
+                        val jagAmp = if (traced) {
+                            0f
+                        } else if (!isUpperCap && t < 0.08f) {
                             (1f - t / 0.08f) * sin(uGrid * 34f) * 0.0042f * tearProgress
                         } else if (isUpperCap && t > 0.92f) {
                             ((t - 0.92f) / 0.08f) * sin(uGrid * 34f) * 0.0042f * tearProgress
@@ -1169,10 +1034,10 @@ fun BoosterPack3DMesh(
                     }
                 }
                 for (j in 0 until rowSteps) {
-                    for (i in 0 until cols) {
-                        val i00 = start + j * stride + i
-                        emitTriIfVisible(i00, i00 + stride, i00 + 1, mat = 1)
-                        emitTriIfVisible(i00 + 1, i00 + stride, i00 + stride + 1, mat = 1)
+                    for (i in 0 until tearCols) {
+                        val i00 = start + j * tearStride + i
+                        emitTriIfVisible(i00, i00 + tearStride, i00 + 1, mat = 1)
+                        emitTriIfVisible(i00 + 1, i00 + tearStride, i00 + tearStride + 1, mat = 1)
                     }
                 }
             }
@@ -1183,8 +1048,8 @@ fun BoosterPack3DMesh(
                 val start = vCount
                 for (j in 0..innerRows) {
                     val t = j.toFloat() / innerRows.toFloat()
-                    for (i in 0..cols) {
-                        val uGrid = i.toFloat() / cols.toFloat()
+                    for (i in 0..tearCols) {
+                        val uGrid = i.toFloat() / tearCols.toFloat()
                         val splitHere = splitVAt(uGrid)
                         val v = (splitHere + t * 0.08f).coerceIn(0f, 1f)
                         val uL = sampleEdgeU(tex.rowLeftEdgeU, v)
@@ -1204,10 +1069,10 @@ fun BoosterPack3DMesh(
                     }
                 }
                 for (j in 0 until innerRows) {
-                    for (i in 0 until cols) {
-                        val i00 = start + j * stride + i
-                        emitTriIfVisible(i00, i00 + 1, i00 + stride, mat = 3)
-                        emitTriIfVisible(i00 + 1, i00 + stride + 1, i00 + stride, mat = 3)
+                    for (i in 0 until tearCols) {
+                        val i00 = start + j * tearStride + i
+                        emitTriIfVisible(i00, i00 + 1, i00 + tearStride, mat = 3)
+                        emitTriIfVisible(i00 + 1, i00 + tearStride + 1, i00 + tearStride, mat = 3)
                     }
                 }
             }
@@ -1308,17 +1173,16 @@ fun BoosterPack3DMesh(
         emitEndCap(isTop = true)
         emitEndCap(isTop = false)
 
-        // Sort visible triangles back-to-front by Z depth
-        for (k in 1 until tCount) {
-            val keyIdx = buf.sortOrder[k]
-            val keyDepth = buf.triDepth[keyIdx]
-            var p = k - 1
-            while (p >= 0 && buf.triDepth[buf.sortOrder[p]] > keyDepth) {
-                buf.sortOrder[p + 1] = buf.sortOrder[p]
-                p--
-            }
-            buf.sortOrder[p + 1] = keyIdx
+        // Sort visible triangles back-to-front by Z depth. Depth (as an order-preserving int) and index are
+        // packed into one Long so a primitive sort does it without allocating (insertion sort was fine for
+        // the old 2200 triangles, not for the finer grid of a traced tear).
+        for (t in 0 until tCount) {
+            val bits = java.lang.Float.floatToIntBits(buf.triDepth[t])
+            val ordered = if (bits < 0) bits xor 0x7fffffff else bits
+            buf.sortKeys[t] = (ordered.toLong() shl 32) or t.toLong()
         }
+        java.util.Arrays.sort(buf.sortKeys, 0, tCount)
+        for (k in 0 until tCount) buf.sortOrder[k] = (buf.sortKeys[k] and 0xffffffffL).toInt()
 
         drawIntoCanvas { composeCanvas ->
             val nc = composeCanvas.nativeCanvas
@@ -1383,5 +1247,20 @@ fun BoosterPack3DMesh(
                 batchStart = batchEnd
             }
         }
+
+        // Cut line along the real ripped edge, only while the front faces the viewer
+        if (traced && cosY > 0.35f) {
+            with(tearLine) {
+                drawTearLine(
+                    tearFront = (tearProgress / 0.8f).coerceIn(0f, 1f),
+                    flyProgress = tearFlyProgress,
+                    gold = tearLineGold,
+                    sheen = satinTheme.sheenHighlight
+                )
+            }
+        }
     }
 }
+
+/** Columns across the torn grids of a traced tear: enough for its finger-made ragged edge. */
+private const val TRACED_TEAR_COLS = 32

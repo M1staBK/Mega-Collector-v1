@@ -56,8 +56,12 @@ object BoosterPouchPhysics {
     const val BOTTOM_CRIMP_FRAC = 0.905f
     const val BELLY_START_FRAC = 0.165f
     const val BELLY_END_FRAC = 0.835f
-    const val BELLY_HALF_DEPTH_RATIO = 0.044f
+    // A pack that holds a stack of cards: at 0.044 it was a flat sheet when turned sideways
+    const val BELLY_HALF_DEPTH_RATIO = 0.08f
     const val CRIMP_HALF_DEPTH_RATIO = 0.0045f
+
+    /** How thick the left/right edges stay compared with the middle (0.14 pinched them to a seam). */
+    const val EDGE_LIP_FRACTION = 0.42f
 
     /**
      * Returns normalized half-width inset fraction from outer edge at normalized height v in [0, 1].
@@ -127,8 +131,7 @@ object BoosterPouchPhysics {
         val s = abs(2f * u - 1f).coerceIn(0f, 1f)
         // Super-elliptical pillow cross-section wrapping the card deck
         val pillow = (1f - s.pow(2.5f)).coerceAtLeast(0f).pow(0.55f)
-        val edgeLip = 0.14f
-        val baseHalfDepth = vDepth * (edgeLip + (1f - edgeLip) * pillow)
+        val baseHalfDepth = vDepth * (EDGE_LIP_FRACTION + (1f - EDGE_LIP_FRACTION) * pillow)
 
         // Subtle physical vertical foil crimp corrugation on top/bottom seals
         val crimpFactor = when {

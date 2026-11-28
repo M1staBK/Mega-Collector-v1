@@ -17,7 +17,8 @@ import com.example.model.SkinVoiceLines
 import com.example.ui.components.BoosterPouchPhysics
 import com.example.ui.components.CardDetailUpscaleTransformation
 import com.example.ui.components.CharacterFocusSquareTransformation
-import com.example.ui.screens.computeAngledTearGeometry
+import com.example.ui.components.PackTearPath
+import com.example.ui.screens.toGeometry
 import com.example.ui.screens.selectMemoryBlitzDeck
 import com.example.ui.sensors.mapTiltForDisplayRotation
 import com.example.ui.theme.ThemeAccentOption
@@ -299,37 +300,38 @@ class SkinJsonParserTest {
     }
 
     @Test
-    fun `angled tear geometry follows finger swipe direction and tilt slope`() {
-        // Left-to-right upward diagonal swipe: leftY starts lower (larger Y) than rightY
-        val upRight = computeAngledTearGeometry(
-            startNormY = 0.24f,
-            dragDeltaX = 180f,
-            dragDeltaY = -54f
-        )
-        assertTrue(upRight.leftToRight)
-        assertTrue(upRight.leftYRatio > upRight.rightYRatio)
-        assertTrue(upRight.angleDeg < 0f)
-        assertEquals(1f, upRight.peelDirX, 0.01f)
+    fun `traced tear follows the finger and keeps what is already torn`() {
+        // Left to right, finger drifting up: the far end ends higher (smaller Y) than the start
+        val upRight = PackTearPath(random = kotlin.random.Random(1))
+        upRight.start(0.24f)
+        upRight.lockDirection(40f)
+        var f = 0f
+        while (f <= 1f) { upRight.advance(f, 0.24f - 0.12f * f); f += 0.05f }
+        val geo = upRight.toGeometry()
+        assertTrue(geo.leftToRight)
+        assertTrue(geo.leftYRatio > geo.rightYRatio)
+        assertTrue(geo.angleDeg < 0f)
+        assertEquals(1f, geo.peelDirX, 0.01f)
 
-        // Left-to-right downward diagonal swipe: rightY goes lower (larger Y) than leftY
-        val downRight = computeAngledTearGeometry(
-            startNormY = 0.24f,
-            dragDeltaX = 180f,
-            dragDeltaY = 54f
-        )
-        assertTrue(downRight.leftToRight)
-        assertTrue(downRight.rightYRatio > downRight.leftYRatio)
-        assertTrue(downRight.angleDeg > 0f)
+        // Turning the finger back down later never moves the part already torn
+        val torn = upRight.edgeAt(0.3f)
+        upRight.advance(1f, 0.28f)
+        assertEquals(torn, upRight.edgeAt(0.3f), 0f)
 
-        // Right-to-left upward swipe: rightY starts lower (larger Y) than leftY
-        val upLeft = computeAngledTearGeometry(
-            startNormY = 0.24f,
-            dragDeltaX = -180f,
-            dragDeltaY = -54f
-        )
-        assertTrue(!upLeft.leftToRight)
-        assertTrue(upLeft.rightYRatio > upLeft.leftYRatio)
-        assertEquals(-1f, upLeft.peelDirX, 0.01f)
+        // Right to left: the direction locks and the torn part is on the right
+        val left = PackTearPath(random = kotlin.random.Random(2))
+        left.start(0.2f)
+        left.lockDirection(-40f)
+        left.advance(0.5f, 0.27f)
+        assertEquals(-1f, left.toGeometry().peelDirX, 0.01f)
+        assertTrue(left.heightAt(0.9f) > left.heightAt(0.1f))
+
+        // The line stays in the top band, above the logo
+        val deep = PackTearPath()
+        deep.start(0.2f)
+        deep.lockDirection(40f)
+        deep.advance(1f, 0.9f)
+        assertTrue((0..20).all { deep.heightAt(it / 20f) <= 0.28f })
     }
 
     @Test

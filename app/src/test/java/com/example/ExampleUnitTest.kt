@@ -52,14 +52,15 @@ class ExampleUnitTest {
         assertTrue(midDepth > topCrimpDepth * 4f)
         assertEquals(topCrimpDepth, bottomCrimpDepth, 0.0001f)
 
-        // Sleek elongated 3D mesh proportions (aspect >= 1.85, slim pillow depth < 0.05)
+        // Elongated pack that still looks filled with cards from the side (aspect >= 1.85, depth 0.06..0.1)
         assertTrue(BoosterPouchPhysics.PACK_ASPECT_RATIO >= 1.85f)
-        assertTrue(BoosterPouchPhysics.BELLY_HALF_DEPTH_RATIO < 0.05f)
+        assertTrue(BoosterPouchPhysics.BELLY_HALF_DEPTH_RATIO in 0.06f..0.1f)
 
-        // Pillow cross-section is thicker at center (u=0.5) than outer crimp edges (u=0.0 or u=1.0)
+        // Pillow cross-section is thicker at center (u=0.5) than at the edges, but the edges keep real side walls
         val centerMeshZ = BoosterPouchPhysics.pouchMeshHalfDepthFraction(0.5f, 0.5f)
         val edgeMeshZ = BoosterPouchPhysics.pouchMeshHalfDepthFraction(0.0f, 0.5f)
-        assertTrue(centerMeshZ > edgeMeshZ * 3f)
+        assertTrue(centerMeshZ > edgeMeshZ * 2f)
+        assertTrue(edgeMeshZ > centerMeshZ * 0.3f)
 
         // Folded back spine fin only exists on body belly and peaks at u=0.5
         assertTrue(BoosterPouchPhysics.pouchBackCenterFinFraction(0.5f, 0.5f) > 0.005f)
