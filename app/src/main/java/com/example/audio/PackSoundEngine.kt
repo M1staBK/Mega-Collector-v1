@@ -46,6 +46,10 @@ class PackSoundEngine(context: Context) {
     private var mythicBassId: Int = 0
     private var rewardChimeId: Int = 0
     private var wheelTickId: Int = 0
+    private var tearRipLoopId: Int = 0
+
+    @Volatile
+    private var tearRipStream: Int = 0
 
     @Volatile
     private var lastCrinkleMs: Long = 0L
@@ -82,8 +86,34 @@ class PackSoundEngine(context: Context) {
         lastCrinkleStreamId = soundPool.play(plasticCrinkleId, 0.14f, 0.14f, 2, 0, rate)
     }
 
+    /** Starts the looping foil-rip sound that follows the finger while a pack is being torn. */
+    fun startTearRip() {
+        if (isMuted || !isLoaded || tearRipLoopId == 0 || tearRipStream != 0) return
+        tearRipStream = soundPool.play(tearRipLoopId, 0f, 0f, 4, -1, 1.0f)
+    }
+
+    /** [speed] = how fast the tear front moves, in pack widths per second. 0 = finger paused = silence. */
+    fun updateTearRip(speed: Float) {
+        val stream = tearRipStream
+        if (stream == 0) return
+        val n = (speed / 3.2f).coerceIn(0f, 1f)
+        val vol = if (isMuted || n < 0.03f) 0f else 0.12f + 0.50f * n.pow(0.7f)
+        val rate = (0.88f + 0.55f * n).coerceIn(0.5f, 2.0f)
+        soundPool.setVolume(stream, vol, vol)
+        soundPool.setRate(stream, rate)
+    }
+
+    fun stopTearRip() {
+        val stream = tearRipStream
+        if (stream != 0) {
+            soundPool.stop(stream)
+            tearRipStream = 0
+        }
+    }
+
     fun playPackTear() {
         if (isMuted || !isLoaded || packTearId == 0) return
+        stopTearRip()
         if (lastCrinkleStreamId != 0) {
             soundPool.stop(lastCrinkleStreamId)
             lastCrinkleStreamId = 0
@@ -121,7 +151,7 @@ class PackSoundEngine(context: Context) {
 
     private fun prepareSoundFiles() {
         try {
-            val sfxDir = File(appContext.cacheDir, "sfx_v5").apply { mkdirs() }
+            val sfxDir = File(appContext.cacheDir, "sfx_v6").apply { mkdirs() }
 
             val clickFile = ensureWav(sfxDir, "sfx_click.wav") { synthSoftClick() }
             val crinkleFile = ensureWav(sfxDir, "sfx_plastic_crinkle.wav") { synthPlasticCrinkle() }
@@ -131,6 +161,7 @@ class PackSoundEngine(context: Context) {
             val mythicBassFile = ensureWav(sfxDir, "sfx_mythic_bass.wav") { synthRareBass(mythic = true) }
             val chimeFile = ensureWav(sfxDir, "sfx_reward_chime.wav") { synthRewardChime() }
             val wheelTickFile = ensureWav(sfxDir, "sfx_wheel_tick.wav") { synthWheelTick() }
+            val tearLoopFile = ensureWav(sfxDir, "sfx_tear_rip_loop.wav") { synthFoilRipLoop() }
 
             clickId = soundPool.load(clickFile.absolutePath, 1)
             plasticCrinkleId = soundPool.load(crinkleFile.absolutePath, 1)
@@ -140,6 +171,7 @@ class PackSoundEngine(context: Context) {
             mythicBassId = soundPool.load(mythicBassFile.absolutePath, 1)
             rewardChimeId = soundPool.load(chimeFile.absolutePath, 1)
             wheelTickId = soundPool.load(wheelTickFile.absolutePath, 1)
+            tearRipLoopId = soundPool.load(tearLoopFile.absolutePath, 1)
             isLoaded = true
         } catch (_: Throwable) {
             isLoaded = false
@@ -217,34 +249,66 @@ class PackSoundEngine(context: Context) {
         return out
     }
 
-    private fun synthPackTear(): ShortArray {
-        val durationSec = 0.36
-        val count = (SAMPLE_RATE * durationSec).toInt()
-        val out = ShortArray(count)
-        var lp1 = 0.0
-        var lp2 = 0.0
-        var lp3 = 0.0
+    /**
+     * Foil / mylar rip: bright hiss shaped by an irregular grain envelope, plus tiny random crackle
+     * clicks (the foil fibres letting go) and a little low rustle for body. Values are roughly -1..1.
+     */
+    private fun foilRipSamples(n: Int): DoubleArray {
+        val out = DoubleArray(n)
+        var hp = 0.0
         var prev = 0.0
-        var airPhase = 0.0
+        var bright = 0.0
+        var grain = 0.0
+        var burst = 0.0
+        var rustle = 0.0
+        for (i in 0 until n) {
+            val white = Random.nextDouble(-1.0, 1.0)
+            hp = 0.90 * (hp + white - prev)
+            prev = white
+            bright += 0.62 * (hp - bright)
+            val g = Random.nextDouble()
+            grain += 0.012 * (g * g * 3.2 - grain)
+            val env = (0.22 + grain).coerceAtMost(1.0)
+            if (Random.nextDouble() < 0.0022) burst = 0.55 + Random.nextDouble() * 0.45
+            burst *= 0.984
+            rustle += 0.07 * (Random.nextDouble(-1.0, 1.0) - rustle)
+            val v = bright * env * 0.62 + burst * Random.nextDouble(-1.0, 1.0) * 0.55 + rustle * env * 0.30
+            out[i] = v.coerceIn(-1.0, 1.0)
+        }
+        return out
+    }
+
+    /** Seamless loop of the foil rip (the end is cross-faded into the start). */
+    private fun synthFoilRipLoop(): ShortArray {
+        val count = (SAMPLE_RATE * 0.60).toInt()
+        val fade = (SAMPLE_RATE * 0.07).toInt()
+        val raw = foilRipSamples(count + fade)
+        val out = ShortArray(count)
+        for (i in 0 until count) {
+            val v = if (i < fade) {
+                val k = i.toDouble() / fade
+                raw[i] * kotlin.math.sqrt(k) + raw[count + i] * kotlin.math.sqrt(1.0 - k)
+            } else raw[i]
+            out[i] = (v.coerceIn(-1.0, 1.0) * 0.55 * Short.MAX_VALUE).toInt().toShort()
+        }
+        return out
+    }
+
+    /** The final rip when the pack comes fully open: seal pop, then a short burst of foil that dies away. */
+    private fun synthPackTear(): ShortArray {
+        val durationSec = 0.42
+        val count = (SAMPLE_RATE * durationSec).toInt()
+        val raw = foilRipSamples(count)
+        val out = ShortArray(count)
+        var phase = 0.0
         for (i in 0 until count) {
             val t = i.toDouble() / SAMPLE_RATE
-            val progress = t / durationSec
-            val white = Random.nextDouble(-1.0, 1.0)
-            // Silky warm foil rip without piercing transients
-            val gentleHp = white - 0.30 * prev
-            prev = white
-            val cutoff = 0.09 + 0.16 * sin(PI * progress)
-            lp1 += cutoff * (gentleHp - lp1)
-            lp2 += cutoff * (lp1 - lp2)
-            lp3 += (cutoff * 0.90) * (lp2 - lp3)
-
-            val env = sin(PI * progress).pow(1.6)
-            val airEnv = exp(-((t - 0.25).pow(2)) / 0.0040)
-            airPhase += 2.0 * PI * (128.0 - 38.0 * progress) / SAMPLE_RATE
-            val airThump = sin(airPhase) * airEnv * 0.18
-
-            val valNorm = (lp3 * 1.15 * env + airThump)
-            out[i] = (valNorm.coerceIn(-1.0, 1.0) * 0.34 * Short.MAX_VALUE).toInt().toShort()
+            val attack = (t / 0.006).coerceAtMost(1.0)
+            val env = attack * exp(-t * 6.5)
+            phase += 2.0 * PI * (170.0 - 90.0 * (t / durationSec)) / SAMPLE_RATE
+            val pop = sin(phase) * exp(-t * 38.0) * 0.45
+            val v = raw[i] * env * 1.1 + pop
+            out[i] = (v.coerceIn(-1.0, 1.0) * 0.6 * Short.MAX_VALUE).toInt().toShort()
         }
         return out
     }

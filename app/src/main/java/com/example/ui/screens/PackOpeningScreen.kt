@@ -66,7 +66,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -137,12 +139,14 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
@@ -179,6 +183,9 @@ fun PackOpeningScreen(
     onOpenSettings: () -> Unit,
     onPlasticCrinkle: () -> Unit,
     onPackTear: () -> Unit,
+    onTearRipStart: () -> Unit = {},
+    onTearRipSpeed: (Float) -> Unit = {},
+    onTearRipStop: () -> Unit = {},
     onCardFlipSound: (SkinRarity, Boolean) -> Unit,
     onPackRipped: () -> Unit,
     onRevealCard: (Int) -> Unit,
@@ -370,6 +377,9 @@ fun PackOpeningScreen(
                             tiltState = tiltState,
                             isCommitting = session.isCommittingRip,
                             onCrinkle = onPlasticCrinkle,
+                            onTearRipStart = onTearRipStart,
+                            onTearRipSpeed = onTearRipSpeed,
+                            onTearRipStop = onTearRipStop,
                             onRipComplete = ::triggerRipSequence
                         )
                     }
@@ -1197,6 +1207,9 @@ private fun PackTearStage(
     tiltState: CardTiltState,
     isCommitting: Boolean,
     onCrinkle: () -> Unit,
+    onTearRipStart: () -> Unit,
+    onTearRipSpeed: (Float) -> Unit,
+    onTearRipStop: () -> Unit,
     onRipComplete: () -> Unit
 ) {
     val palette = CollectorTheme.colors
@@ -1229,6 +1242,12 @@ private fun PackTearStage(
     val flyAnim = remember(keySeed) { Animatable(0f) }
     var cumulativeDragX by remember(keySeed) { mutableFloatStateOf(0f) }
     var tearStripSize by remember(keySeed) { mutableStateOf(IntSize.Zero) }
+    // Where the finger is (the tear front eases towards it every frame, so the rip glides instead of stepping)
+    var fingerFront by remember(keySeed) { mutableFloatStateOf(0f) }
+    var fingerHeight by remember(keySeed) { mutableFloatStateOf(PackTearPath.DEFAULT_HEIGHT) }
+    var fingerDown by remember(keySeed) { mutableStateOf(false) }
+    var tearCommitRequested by remember(keySeed) { mutableStateOf(false) }
+    DisposableEffect(keySeed) { onDispose { onTearRipStop() } }
     // After the finger lets go (or the tear is committed) the rest of the line runs straight on from the tip
     LaunchedEffect(tearPath) {
         snapshotFlow { tearAnim.value }.collect { progress ->
@@ -1290,7 +1309,10 @@ private fun PackTearStage(
     fun commitTear() {
         if (tornCommitted || isCommitting) return
         tornCommitted = true
+        fingerDown = false
         scope.launch {
+            onTearRipStart()
+            onTearRipSpeed(3.2f)
             launch {
                 squashAnim.animateTo(1f, tween(90))
                 squashAnim.animateTo(0f, spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMedium))
@@ -1302,6 +1324,7 @@ private fun PackTearStage(
                     easing = FastOutSlowInEasing
                 )
             )
+            onTearRipStop()
             // The strip flies off while the cards start sliding up out of the opened pouch
             val flyOff = launch { flyAnim.animateTo(1f, tween(durationMillis = 560, easing = FastOutSlowInEasing)) }
             delay(160L)
@@ -1309,6 +1332,34 @@ private fun PackTearStage(
             flyOff.join()
             delay(120L)
             onRipComplete()
+        }
+    }
+
+    // Eases the tear front towards the finger every frame (smooth, never steps) and drives the rip sound
+    LaunchedEffect(keySeed) {
+        var last = 0L
+        var smoothSpeed = 0f
+        while (isActive) {
+            val now = withFrameNanos { it }
+            val dt = if (last == 0L) 0.016f else ((now - last) / 1_000_000_000f).coerceIn(0.001f, 0.05f)
+            last = now
+            if (!fingerDown || tornCommitted || tearPath.direction == 0) {
+                smoothSpeed = 0f
+                continue
+            }
+            val before = tearPath.front
+            if (fingerFront > before) {
+                val k = 1f - exp(-dt * 20f)
+                var next = before + (fingerFront - before) * k
+                if (fingerFront - next < 0.002f) next = fingerFront
+                next = next.coerceAtMost(1f)
+                tearPath.advance(next, fingerHeight)
+                tearAnim.snapTo((next * 0.8f).coerceIn(0f, 1f))
+            }
+            val speed = (tearPath.front - before) / dt
+            smoothSpeed += (speed - smoothSpeed) * (1f - exp(-dt * 14f))
+            onTearRipSpeed(smoothSpeed)
+            if (tearPath.front >= 0.98f) commitTear()
         }
     }
 
@@ -1586,20 +1637,25 @@ private fun PackTearStage(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(132.dp)
+                            .height(230.dp)
                             .align(Alignment.TopCenter)
                             .onSizeChanged { tearStripSize = it }
                             .pointerInput(keySeed, isCommitting, tornCommitted) {
                                 if (!isCommitting && !tornCommitted) {
                                     detectDragGestures(
                                         onDragStart = { startOffset ->
-                                            onCrinkle()
                                             cumulativeDragX = 0f
                                             // a fresh swipe starts a new line at the finger's height
                                             if (tearAnim.value < 0.01f) tearPath.start(startOffset.y / packHeightPx)
+                                            fingerFront = tearPath.front
+                                            fingerHeight = startOffset.y / packHeightPx
+                                            fingerDown = true
+                                            onTearRipStart()
                                             scope.launch { squashAnim.animateTo(0.28f, tween(70)) }
                                         },
                                         onDragEnd = {
+                                            fingerDown = false
+                                            if (!tornCommitted) onTearRipStop()
                                             if (tearAnim.value >= 0.62f) {
                                                 commitTear()
                                             } else {
@@ -1618,6 +1674,8 @@ private fun PackTearStage(
                                             }
                                         },
                                         onDragCancel = {
+                                            fingerDown = false
+                                            if (!tornCommitted) onTearRipStop()
                                             scope.launch {
                                                 tearAnim.animateTo(0f)
                                                 squashAnim.animateTo(0f)
@@ -1627,24 +1685,14 @@ private fun PackTearStage(
                                     ) { change, dragAmount ->
                                         change.consume()
                                         cumulativeDragX += dragAmount.x
-                                        onCrinkle()
                                         if (!tornCommitted) {
                                             // the direction locks on the first clear sideways move and never flips
                                             tearPath.lockDirection(cumulativeDragX)
                                             if (tearPath.direction != 0) {
                                                 val across = change.position.x / tearStripSize.width.coerceAtLeast(1)
-                                                val fingerAlong = tearPath.alongOf(across)
-                                                // the tip goes to the finger: it catches up quickly (starting
-                                                // mid-pack zips to the finger) and never goes back, so moving
-                                                // the finger back just pauses the tear
-                                                val front = (tearPath.front + (fingerAlong - tearPath.front).coerceIn(0f, 0.08f))
-                                                    .coerceAtMost(1f)
-                                                tearPath.advance(front, change.position.y / packHeightPx)
-                                                val next = (front * 0.8f).coerceIn(0f, 1f)
-                                                scope.launch { tearAnim.snapTo(next) }
-                                                if (front >= 0.98f) {
-                                                    commitTear()
-                                                }
+                                                // the front only goes forward: moving the finger back just pauses the tear
+                                                fingerFront = maxOf(fingerFront, tearPath.alongOf(across)).coerceIn(0f, 1f)
+                                                fingerHeight = change.position.y / packHeightPx
                                             }
                                         }
                                     }

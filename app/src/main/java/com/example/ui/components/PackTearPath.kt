@@ -110,13 +110,13 @@ class PackTearPath(private val points: Int = 84, private val random: Random = Ra
 
     companion object {
         const val DEFAULT_HEIGHT = 0.2f
-        private const val MIN_HEIGHT = 0.11f      // just under the top crimp
-        private const val MAX_HEIGHT = 0.28f      // never down into the logo
-        private const val MAX_SLOPE = 0.7f        // pack heights per pack width (about 45 degrees)
+        private const val MIN_HEIGHT = 0.06f      // just under the top crimp
+        private const val MAX_HEIGHT = 0.85f      // the finger may go almost anywhere down the pack
+        private const val MAX_SLOPE = 2.2f        // pack heights per pack width: steep diagonal rips are fine
         private const val DIRECTION_LOCK_PX = 8f
-        private const val ROUGH_SLOW = 0.0075f    // slow, hesitant drag: ragged edge
-        private const val ROUGH_FAST = 0.0025f    // quick swipe: cleaner rip
+        private const val ROUGH_SLOW = 0.0042f    // slow, hesitant drag: ragged edge
+        private const val ROUGH_FAST = 0.0014f    // quick swipe: cleaner rip
         private const val SNAG_CHANCE = 0.06f
-        private const val SNAG_SIZE = 0.014f
+        private const val SNAG_SIZE = 0.007f
     }
 }

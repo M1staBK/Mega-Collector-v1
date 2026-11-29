@@ -619,6 +619,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun playPackTear() = soundEngine.playPackTear()
 
+    fun startTearRipSound() = soundEngine.startTearRip()
+
+    fun updateTearRipSound(speed: Float) = soundEngine.updateTearRip(speed)
+
+    fun stopTearRipSound() = soundEngine.stopTearRip()
+
     fun playCardFlipSfx(rarity: SkinRarity, isMisprint: Boolean) =
         soundEngine.playCardFlip(rarity, isMisprint)
 
