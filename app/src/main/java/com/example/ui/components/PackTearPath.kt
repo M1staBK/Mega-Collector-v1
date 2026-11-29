@@ -70,7 +70,8 @@ class PackTearPath(private val points: Int = 84, private val random: Random = Ra
         val speed = to - front
         val toIndex = floor(to * points).toInt()
         for (k in doneIndex + 1..toIndex) {
-            tipHeight += (target - tipHeight).coerceIn(-maxStep, maxStep)
+            // the line eases towards the finger's height (a smooth curve, not a kinked zigzag)
+            tipHeight += ((target - tipHeight) * HEIGHT_FOLLOW).coerceIn(-maxStep, maxStep)
             val i = indexOf(k.toFloat() / points)
             height[i] = tipHeight
             rough[i] = nextRoughness(speed)
@@ -114,9 +115,10 @@ class PackTearPath(private val points: Int = 84, private val random: Random = Ra
         private const val MAX_HEIGHT = 0.85f      // the finger may go almost anywhere down the pack
         private const val MAX_SLOPE = 2.2f        // pack heights per pack width: steep diagonal rips are fine
         private const val DIRECTION_LOCK_PX = 8f
-        private const val ROUGH_SLOW = 0.0042f    // slow, hesitant drag: ragged edge
-        private const val ROUGH_FAST = 0.0014f    // quick swipe: cleaner rip
-        private const val SNAG_CHANCE = 0.06f
-        private const val SNAG_SIZE = 0.007f
+        private const val HEIGHT_FOLLOW = 0.22f   // share of the gap to the finger closed per point
+        private const val ROUGH_SLOW = 0.0026f    // slow, hesitant drag: ragged edge
+        private const val ROUGH_FAST = 0.0008f    // quick swipe: cleaner rip
+        private const val SNAG_CHANCE = 0.03f
+        private const val SNAG_SIZE = 0.004f
     }
 }

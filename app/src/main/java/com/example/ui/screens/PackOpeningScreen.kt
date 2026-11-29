@@ -1349,7 +1349,7 @@ private fun PackTearStage(
             }
             val before = tearPath.front
             if (fingerFront > before) {
-                val k = 1f - exp(-dt * 20f)
+                val k = 1f - exp(-dt * 30f)
                 var next = before + (fingerFront - before) * k
                 if (fingerFront - next < 0.002f) next = fingerFront
                 next = next.coerceAtMost(1f)
