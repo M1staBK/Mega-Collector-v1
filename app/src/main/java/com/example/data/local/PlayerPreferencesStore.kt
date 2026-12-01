@@ -143,7 +143,7 @@ data class HourlyChargeStatus(
 )
 
 /** Hourly minigames that share the generic charge system (see consumeArcadeChargeAndAward). */
-val ARCADE_GAME_IDS: List<String> = listOf("combo", "sequence", "rush")
+val ARCADE_GAME_IDS: List<String> = listOf("combo", "rush")
 
 data class BootThemePrefs(
     val themeAccentId: String = "SKY_COBALT",

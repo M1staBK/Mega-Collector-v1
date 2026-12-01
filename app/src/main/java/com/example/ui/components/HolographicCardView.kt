@@ -71,14 +71,14 @@ import com.example.model.OwnedCard
 import com.example.model.SkinRarity
 import com.example.model.SkinVoiceLines
 import com.example.ui.sensors.CardTiltState
-import com.example.ui.theme.BrushQuoteFontFamily
+import com.example.ui.theme.NunitoFontFamily
 import com.example.ui.theme.CardBackDeep
 import com.example.ui.theme.CollectorTheme
 import com.example.ui.theme.MisprintMagenta
 import com.example.ui.theme.MisprintNeon
 import com.example.ui.theme.MoonlightNight
 import com.example.ui.theme.MoonlightSilverBlue
-import com.example.ui.theme.SignatureHandwritingFontFamily
+import com.example.ui.theme.FredokaFontFamily
 import com.example.ui.theme.SkyAzure
 import com.example.ui.theme.StudioGoldBright
 import kotlin.math.roundToInt
@@ -715,18 +715,20 @@ private fun VoiceQuotePlaque(
             Text(
                 text = "“$voiceQuote”",
                 style = MaterialTheme.typography.bodyMedium.copy(
-                    fontFamily = BrushQuoteFontFamily,
-                    fontWeight = FontWeight.Normal,
+                    fontFamily = NunitoFontFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
                     fontSize = when {
-                        narrowMiniCard -> 8.5.sp
-                        compact -> 10.sp
-                        else -> 14.sp
+                        narrowMiniCard -> 8.sp
+                        compact -> 9.5.sp
+                        else -> 12.5.sp
                     },
                     lineHeight = when {
                         narrowMiniCard -> 10.sp
                         compact -> 11.5.sp
-                        else -> 16.5.sp
-                    }
+                        else -> 17.sp
+                    },
+                    letterSpacing = 0.1.sp
                 ),
                 color = Color(0xFFF8FAFC),
                 maxLines = if (compact) 1 else 2,
@@ -737,10 +739,11 @@ private fun VoiceQuotePlaque(
                 Text(
                     text = "— $heroName",
                     style = MaterialTheme.typography.bodySmall.copy(
-                        fontFamily = SignatureHandwritingFontFamily,
-                        fontWeight = FontWeight.Normal,
-                        fontSize = 16.sp,
-                        lineHeight = 17.5.sp
+                        fontFamily = FredokaFontFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        letterSpacing = 0.4.sp
                     ),
                     color = StudioGoldBright.copy(alpha = 0.96f),
                     maxLines = 1,

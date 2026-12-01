@@ -346,7 +346,7 @@ fun PlayArcadeScreen(
                 )
             }
 
-            // New hourly minigames: Combo Cracker, Spell Sequence, Minion Rush
+            // New hourly minigames: Combo Cracker, Minion Rush
             item {
                 ExtraMinigamesSection(
                     statuses = uiState.arcadeStatuses,

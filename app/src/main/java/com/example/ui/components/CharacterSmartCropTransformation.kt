@@ -47,10 +47,11 @@ class CharacterSmartCropTransformation(
     imageKey: String,
     private val aspect: Float = CARD_ASPECT,
     private val outWidthPx: Int = 420,
-    private val allowBlurFit: Boolean = true
+    private val allowBlurFit: Boolean = true,
+    private val preferWhole: Boolean = true
 ) : Transformation {
 
-    override val cacheKey: String = "char_smart_crop_v1_${aspect}_${outWidthPx}_${allowBlurFit}_$imageKey"
+    override val cacheKey: String = "char_smart_crop_v2_${aspect}_${outWidthPx}_${allowBlurFit}_${preferWhole}_$imageKey"
 
     override suspend fun transform(input: Bitmap, size: Size): Bitmap {
         if (input.width <= 8 || input.height <= 8) return input
@@ -64,7 +65,7 @@ class CharacterSmartCropTransformation(
         small.getPixels(px, 0, GRID, 0, 0, GRID, GRID)
         if (small !== src) small.recycle()
 
-        val plan = planCrop(src.width, src.height, aspect, detectSubject(px), allowBlurFit)
+        val plan = planCrop(src.width, src.height, aspect, detectSubject(px), allowBlurFit, preferWhole)
         val fullImage = !plan.fit && plan.winW >= src.width - 1 && plan.winH >= src.height - 1
         if (fullImage) {
             if (src !== input && !src.isRecycled) src.recycle()
@@ -247,12 +248,19 @@ class CharacterSmartCropTransformation(
             height: Int,
             aspect: Float,
             s: SubjectBox,
-            allowFit: Boolean
+            allowFit: Boolean,
+            preferWhole: Boolean = false
         ): SmartCropPlan {
             val full = SmartCropPlan(0, 0, width, height, false)
             if (width <= 0 || height <= 0) return full
             val srcAspect = width.toFloat() / height.toFloat()
             if (abs(srcAspect - aspect) < 0.015f) return full
+
+            // Never zoom into the art: when the picture is clearly a different shape than the frame,
+            // show the WHOLE picture over a soft blurred backdrop instead of cropping to the face.
+            if (preferWhole && allowFit && max(srcAspect / aspect, aspect / srcAspect) > 1.18f) {
+                return SmartCropPlan(0, 0, width, height, true, 0, 0, width, height)
+            }
 
             val bw = max(s.x1 - s.x0, 0.02f)
             val bh = max(s.y1 - s.y0, 0.02f)

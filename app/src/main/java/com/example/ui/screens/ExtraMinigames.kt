@@ -57,11 +57,6 @@ fun ExtraMinigamesSection(
             onAward = onAward,
             onButtonClickSfx = onButtonClickSfx
         )
-        SpellSequenceGame(
-            status = statuses["sequence"] ?: HourlyChargeStatus(3, 0L),
-            onAward = onAward,
-            onButtonClickSfx = onButtonClickSfx
-        )
         MinionRushGame(
             status = statuses["rush"] ?: HourlyChargeStatus(3, 0L),
             onAward = onAward,
@@ -286,118 +281,6 @@ private fun ComboCrackerGame(
                 guesses = emptyList()
                 phase = 1
                 message = "Guess a code. 'Right spot' = correct digit in the correct place."
-            }
-            if (status.charges <= 0) {
-                Text(
-                    text = "Out of charges: one comes back every hour.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = palette.muted
-                )
-            }
-        }
-    }
-}
-
-// ================================================================= Spell Sequence
-
-@Composable
-private fun SpellSequenceGame(
-    status: HourlyChargeStatus,
-    onAward: (String, String, Int, Int, String) -> Unit,
-    onButtonClickSfx: () -> Unit
-) {
-    val palette = CollectorTheme.colors
-    val padColors = listOf(Color(0xFF3B82F6), Color(0xFFEF4444), Color(0xFF22C55E), Color(0xFFFACC15))
-    var phase by remember { mutableStateOf(0) } // 0 idle, 1 showing, 2 input, 3 over
-    var sequence by remember { mutableStateOf(listOf<Int>()) }
-    var litPad by remember { mutableStateOf(-1) }
-    var inputIndex by remember { mutableStateOf(0) }
-    var showToken by remember { mutableStateOf(0) }
-    var message by remember { mutableStateOf("Watch the pattern, then repeat it. It grows by one each round.") }
-
-    LaunchedEffect(showToken) {
-        if (phase == 1) {
-            delay(500)
-            for (pad in sequence) {
-                litPad = pad
-                delay(420)
-                litPad = -1
-                delay(180)
-            }
-            inputIndex = 0
-            phase = 2
-            message = "Your turn!"
-        }
-    }
-
-    GameCardShell(
-        title = "Spell Sequence",
-        subtitle = "Repeat the glowing pattern. Longer chains pay more.",
-        status = status,
-        testTag = "minigame_sequence"
-    ) {
-        Text(text = message, style = MaterialTheme.typography.bodySmall, color = palette.ink)
-
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            for (row in 0 until 2) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (col in 0 until 2) {
-                        val pad = row * 2 + col
-                        Box(
-                            modifier = Modifier
-                                .size(78.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(padColors[pad].copy(alpha = if (litPad == pad) 1f else 0.30f))
-                                .clickable(enabled = phase == 2) {
-                                    if (pad == sequence[inputIndex]) {
-                                        litPad = pad
-                                        onButtonClickSfx()
-                                        inputIndex += 1
-                                        if (inputIndex >= sequence.size) {
-                                            sequence = sequence + Random.nextInt(4)
-                                            phase = 1
-                                            message = "Nice! Watch the longer pattern..."
-                                            showToken += 1
-                                        }
-                                    } else {
-                                        phase = 3
-                                        val completed = (sequence.size - 3).coerceAtLeast(0)
-                                        val (coins, diamonds) = when {
-                                            completed >= 6 -> 60 to 3
-                                            completed >= 4 -> 45 to 2
-                                            completed >= 2 -> 30 to 1
-                                            completed >= 1 -> 15 to 0
-                                            else -> 5 to 0
-                                        }
-                                        message = "Wrong pad! You cleared $completed round(s). +$coins coins" +
-                                            if (diamonds > 0) ", +$diamonds diamonds." else "."
-                                        litPad = -1
-                                        onAward("sequence", "Spell Sequence", coins, diamonds, "Cleared $completed rounds")
-                                    }
-                                }
-                                .testTag("sequence_pad_$pad")
-                        )
-                    }
-                }
-            }
-        }
-
-        if (phase == 0 || phase == 3) {
-            PrimaryGameButton(
-                text = if (phase == 3) "Play again" else "Start round",
-                enabled = status.charges > 0,
-                tag = "sequence_start_button"
-            ) {
-                onButtonClickSfx()
-                sequence = listOf(Random.nextInt(4), Random.nextInt(4), Random.nextInt(4))
-                inputIndex = 0
-                phase = 1
-                message = "Watch closely..."
-                showToken += 1
             }
             if (status.charges <= 0) {
                 Text(
