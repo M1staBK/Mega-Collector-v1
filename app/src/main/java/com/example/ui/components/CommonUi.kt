@@ -145,7 +145,7 @@ fun buildMlbbCardImageRequest(
     // sharp 1100 px one. So the phone itself never downloads pictures from mlbbdex.com, and that server's
     // request limit is left entirely to the skin sync and API calls.
     val builder = ImageRequest.Builder(context.applicationContext)
-        .data(if (compact) ImageCdn.resized(url, reqW) else ImageCdn.resized(url, reqH, quality = 90))
+        .data(if (compact) ImageCdn.resized(url, 640) else ImageCdn.resized(url, reqH, quality = 90))
         .addHeader("User-Agent", "Mozilla/5.0 (Linux; Android 14) MegaCollector/3.0")
         .addHeader("Accept", "image/webp,image/png,image/jpeg,*/*")
         .size(reqW, reqH)
@@ -154,9 +154,15 @@ fun buildMlbbCardImageRequest(
         .memoryCachePolicy(CachePolicy.ENABLED)
     if (!compact) {
         builder.allowHardware(false)
-            .transformations(CardDetailUpscaleTransformation(url, targetMinPx = 680, runSharpen = false))
+            .transformations(
+                CharacterSmartCropTransformation(url, aspect = CharacterSmartCropTransformation.CARD_ASPECT, outWidthPx = 900),
+                CardDetailUpscaleTransformation(url, targetMinPx = 680, runSharpen = false)
+            )
     } else {
-        builder.allowHardware(true)
+        builder.allowHardware(false)
+            .transformations(
+                CharacterSmartCropTransformation(url, aspect = CharacterSmartCropTransformation.CARD_ASPECT, outWidthPx = 420)
+            )
     }
     if (crossfadeMs > 0) builder.crossfade(crossfadeMs) else builder.crossfade(false)
     return builder.build()
@@ -170,17 +176,18 @@ fun buildMlbbSquareImageRequest(
 ): ImageRequest {
     val targetPx = if (compact) 380 else 680
     val builder = ImageRequest.Builder(context.applicationContext)
-        .data(ImageCdn.resized(url, targetPx))
+        .data(ImageCdn.resized(url, (targetPx * 3) / 2))
         .addHeader("User-Agent", "Mozilla/5.0 (Linux; Android 14) MegaCollector/3.0")
         .addHeader("Accept", "image/webp,image/png,image/jpeg,*/*")
         .size(targetPx, targetPx)
         .precision(Precision.INEXACT)
         .allowHardware(false)
         .transformations(
-            CharacterFocusSquareTransformation(
+            CharacterSmartCropTransformation(
                 imageKey = url,
-                targetPx = targetPx,
-                fastMode = compact
+                aspect = 1f,
+                outWidthPx = targetPx,
+                allowBlurFit = true
             )
         )
         .diskCachePolicy(CachePolicy.ENABLED)
