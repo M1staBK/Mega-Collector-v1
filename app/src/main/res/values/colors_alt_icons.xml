@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_alt_obsidian_bg">#FF150A26</color>
+    <color name="ic_alt_ruby_bg">#FF26090F</color>
+    <color name="ic_alt_emerald_bg">#FF07210F</color>
+    <color name="ic_alt_ocean_bg">#FF07192A</color>
+    <color name="ic_alt_frost_bg">#FF0B1624</color>
+    <color name="ic_alt_mono_bg">#FF101010</color>
+</resources>

@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import com.example.ui.theme.CollectorTheme
 import com.example.ui.theme.NunitoFontFamily
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -59,29 +60,41 @@ private val LOADING_PROMPTS = listOf(
     "show me all the cards, nothing cropped"
 )
 
-private const val BUBBLE_GAP_SEC = 0.85f
-private const val BUBBLE_LIFE_SEC = 6.2f
-private const val GOLDEN_ANGLE = 2.3999631f // radians, spreads bubbles evenly in every direction
+private const val WAVES_PER_CYCLE = 4
+private const val WAVE_GAP_SEC = 1.1f
+private const val BUBBLES_PER_WAVE = 12
+private const val ORBS_PER_WAVE = 34
+private const val BUBBLE_LIFE_SEC = 3.3f
+private const val CYCLE_SEC = WAVES_PER_CYCLE * WAVE_GAP_SEC
+
+/** Cheap repeatable "random" number in 0..1 so every bubble gets its own angle, distance and size. */
+private fun rnd(i: Int, salt: Float): Float {
+    val x = sin(i * 12.9898f + salt * 78.233f) * 43758.547f
+    return x - floor(x)
+}
+
+private val BubbleBlueLight = Color(0xFFEAF6FF)
+private val BubbleBlueMid = Color(0xFF9AD2FF)
+private val BubbleBlueDeep = Color(0xFF5FAEFF)
 
 /**
- * Soft bluish soap bubbles that pop out of the centre of the screen, grow from tiny to full size and
- * drift out to every edge before they pop. They sit BEHIND the loading logo and text, so they stay
- * translucent. All motion runs in the draw phase (no recomposition per frame).
+ * Piñata burst: waves of soft bluish bubbles explode out of the centre of the screen in every direction,
+ * start tiny, grow large as they fly to the edges, and pop. Prompt bubbles and lots of tiny plain bubbles
+ * fly together so the screen feels full. Everything sits BEHIND the logo and text, and all motion runs
+ * in the draw phase (no recomposition per frame).
  */
 @Composable
 fun PromptBubblesBackdrop(modifier: Modifier = Modifier) {
     val palette = CollectorTheme.colors
-    val count = LOADING_PROMPTS.size
-    val cycleSec = BUBBLE_GAP_SEC * count
-    val transition = rememberInfiniteTransition(label = "prompt_bubbles")
+    val transition = rememberInfiniteTransition(label = "pinata_bubbles")
     val clock by transition.animateFloat(
         initialValue = 0f,
-        targetValue = cycleSec,
+        targetValue = CYCLE_SEC,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = (cycleSec * 1000).toInt(), easing = LinearEasing),
+            animation = tween(durationMillis = (CYCLE_SEC * 1000).toInt(), easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
-        label = "prompt_bubbles_clock"
+        label = "pinata_bubbles_clock"
     )
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
@@ -90,34 +103,92 @@ fun PromptBubblesBackdrop(modifier: Modifier = Modifier) {
         val heightPx = with(density) { maxHeight.toPx() }
         val reachPx = sqrt(widthPx * widthPx + heightPx * heightPx) * 0.5f
 
-        LOADING_PROMPTS.forEachIndexed { index, prompt ->
-            val angle = index * GOLDEN_ANGLE
+        // Tiny plain bubbles: one canvas, many orbs
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val cx = size.width / 2f
+            val cy = size.height / 2f
+            val total = WAVES_PER_CYCLE * ORBS_PER_WAVE
+            for (j in 0 until total) {
+                val wave = j / ORBS_PER_WAVE
+                val start = wave * WAVE_GAP_SEC + (j % ORBS_PER_WAVE) * 0.012f
+                val local = ((clock - start) % CYCLE_SEC + CYCLE_SEC) % CYCLE_SEC
+                val p = local / BUBBLE_LIFE_SEC
+                if (p > 1f) continue
+                val angle = rnd(j, 1.7f) * 6.2831855f
+                val ease = 1f - (1f - p) * (1f - p) * (1f - p)
+                val dist = reachPx * (0.45f + 0.75f * rnd(j, 2.3f)) * ease
+                val x = cx + cos(angle) * dist
+                val y = cy + sin(angle) * dist + heightPx * 0.07f * p * p
+                val radius = (3f + 15f * rnd(j, 3.1f)).dp.toPx() * (0.25f + 0.85f * p)
+                val a = 0.62f * (p / 0.06f).coerceIn(0f, 1f) * ((1f - p) / 0.28f).coerceIn(0f, 1f)
+                val c = Offset(x, y)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            BubbleBlueLight.copy(alpha = 0.06f * a),
+                            BubbleBlueMid.copy(alpha = 0.22f * a),
+                            BubbleBlueDeep.copy(alpha = 0.50f * a)
+                        ),
+                        center = c,
+                        radius = radius
+                    ),
+                    radius = radius,
+                    center = c
+                )
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.55f * a),
+                    radius = radius,
+                    center = c,
+                    style = Stroke(width = 1.1.dp.toPx())
+                )
+                val glint = Offset(x - radius * 0.34f, y - radius * 0.36f)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color.White.copy(alpha = 0.75f * a), Color.Transparent),
+                        center = glint,
+                        radius = radius * 0.42f
+                    ),
+                    radius = radius * 0.42f,
+                    center = glint
+                )
+            }
+        }
+
+        // Prompt bubbles: the same burst, but each one carries a made-up prompt
+        val total = WAVES_PER_CYCLE * BUBBLES_PER_WAVE
+        for (index in 0 until total) {
+            val wave = index / BUBBLES_PER_WAVE
+            val slot = index % BUBBLES_PER_WAVE
+            val start = wave * WAVE_GAP_SEC + slot * 0.03f
+            val angle = slot.toFloat() / BUBBLES_PER_WAVE * 6.2831855f + wave * 0.7f + (rnd(index, 4.1f) - 0.5f) * 0.5f
             val dirX = cos(angle)
             val dirY = sin(angle)
-            // each bubble flies a slightly different distance so they do not all pop on one ring
-            val travelPx = reachPx * (0.72f + 0.28f * ((index * 5) % 7) / 6f)
+            val travelPx = reachPx * (0.62f + 0.48f * rnd(index, 5.3f))
+            val sizeMul = 0.62f + 0.75f * rnd(index, 6.7f)
+            val spin = (rnd(index, 7.9f) - 0.5f) * 44f
+            val prompt = LOADING_PROMPTS[index % LOADING_PROMPTS.size]
 
             Box(
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .widthIn(max = maxWidth * 0.58f)
+                    .widthIn(max = maxWidth * 0.5f)
                     .graphicsLayer {
-                        val local = (clock + index * BUBBLE_GAP_SEC) % cycleSec
+                        val local = ((clock - start) % CYCLE_SEC + CYCLE_SEC) % CYCLE_SEC
                         val p = local / BUBBLE_LIFE_SEC
                         if (p > 1f) {
                             alpha = 0f
                         } else {
-                            val easeOut = 1f - (1f - p) * (1f - p)
-                            translationX = dirX * travelPx * easeOut
-                            translationY = dirY * travelPx * easeOut
-                            // tiny at the centre, full size near the edge, then a little swell as it pops
-                            val grow = 0.05f + 0.95f * p * sqrt(p)
-                            val swell = if (p > 0.88f) 1f + (p - 0.88f) / 0.12f * 0.18f else 1f
-                            scaleX = grow * swell
-                            scaleY = grow * swell
-                            val fadeIn = (p / 0.10f).coerceIn(0f, 1f)
-                            val fadeOut = ((1f - p) / 0.22f).coerceIn(0f, 1f)
-                            alpha = 0.62f * fadeIn * fadeOut
+                            // explosive start, then slowing down; a little gravity so it feels like confetti
+                            val burst = 1f - (1f - p) * (1f - p) * (1f - p)
+                            translationX = dirX * travelPx * burst
+                            translationY = dirY * travelPx * burst + heightPx * 0.08f * p * p
+                            rotationZ = spin * burst
+                            // tiny at the centre, large near the edge, a little swell as it pops
+                            val grow = 0.07f + 1.0f * (1f - (1f - p) * (1f - p))
+                            val swell = if (p > 0.9f) 1f + (p - 0.9f) / 0.1f * 0.2f else 1f
+                            scaleX = sizeMul * grow * swell
+                            scaleY = sizeMul * grow * swell
+                            alpha = 0.78f * (p / 0.05f).coerceIn(0f, 1f) * ((1f - p) / 0.22f).coerceIn(0f, 1f)
                         }
                     }
                     .drawBehind {
@@ -127,9 +198,9 @@ fun PromptBubblesBackdrop(modifier: Modifier = Modifier) {
                         drawRoundRect(
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    Color(0xFFEAF6FF).copy(alpha = 0.08f),
-                                    Color(0xFF9AD2FF).copy(alpha = 0.16f),
-                                    Color(0xFF5FAEFF).copy(alpha = 0.34f)
+                                    BubbleBlueLight.copy(alpha = 0.08f),
+                                    BubbleBlueMid.copy(alpha = 0.16f),
+                                    BubbleBlueDeep.copy(alpha = 0.34f)
                                 ),
                                 center = Offset(size.width * 0.5f, size.height * 0.5f),
                                 radius = size.maxDimension * 0.62f
@@ -141,9 +212,9 @@ fun PromptBubblesBackdrop(modifier: Modifier = Modifier) {
                             brush = Brush.linearGradient(
                                 colors = listOf(
                                     Color.White.copy(alpha = 0.75f),
-                                    Color(0xFF7CC4FF).copy(alpha = 0.35f),
+                                    BubbleBlueMid.copy(alpha = 0.35f),
                                     Color.White.copy(alpha = 0.22f),
-                                    Color(0xFF7CC4FF).copy(alpha = 0.60f)
+                                    BubbleBlueMid.copy(alpha = 0.60f)
                                 ),
                                 start = Offset.Zero,
                                 end = Offset(size.width, size.height)
@@ -151,12 +222,17 @@ fun PromptBubblesBackdrop(modifier: Modifier = Modifier) {
                             cornerRadius = corner,
                             style = Stroke(width = 1.4.dp.toPx())
                         )
-                        // small light glint on the upper-left, like a real bubble
-                        drawRoundRect(
-                            color = Color.White.copy(alpha = 0.55f),
-                            topLeft = Offset(r * 0.55f, 5.dp.toPx()),
-                            size = Size(size.width * 0.20f, 3.dp.toPx()),
-                            cornerRadius = CornerRadius(3.dp.toPx())
+                        // soft round light spot on the upper left, like a real bubble (no hard lines)
+                        val spot = Offset(size.width * 0.20f, size.height * 0.30f)
+                        val spotR = size.minDimension * 0.34f
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(Color.White.copy(alpha = 0.34f), Color.Transparent),
+                                center = spot,
+                                radius = spotR
+                            ),
+                            radius = spotR,
+                            center = spot
                         )
                     }
             ) {

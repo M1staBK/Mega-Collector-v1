@@ -72,6 +72,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -668,14 +669,21 @@ fun SettingsGearButton(
                                 }
                             }
 
-                            HorizontalDivider(
-                                thickness = 1.dp,
-                                color = palette.border,
-                                modifier = Modifier.width(64.dp)
-                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 
-                            // 4. 2-Column Theme Accent Swatch Grid (includes Pack Noir & achievement-locked themes)
-                            ThemeAccentOption.entries.chunked(2).forEach { rowAccents ->
+/** Theme accent swatches. They live in Profile > Settings now (the cog only keeps sound, dark mode and vibration). */
+@Composable
+fun ThemeAccentGrid(modifier: Modifier = Modifier) {
+    val palette = CollectorTheme.colors
+    val settings = LocalCollectorSettings.current
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            ThemeAccentOption.entries.chunked(5).forEach { rowAccents ->
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                                     verticalAlignment = Alignment.CenterVertically
@@ -738,9 +746,71 @@ fun SettingsGearButton(
                                     }
                                 }
                             }
+        Text(
+            text = settings.themeAccent.label,
+            style = MaterialTheme.typography.labelMedium,
+            color = palette.muted,
+            modifier = Modifier.padding(top = 4.dp)
+        )
+    }
+}
+
+/** Discord-style app icon chooser: tap an icon and the home-screen icon changes. */
+@Composable
+fun AppIconPicker(modifier: Modifier = Modifier) {
+    val palette = CollectorTheme.colors
+    val context = LocalContext.current
+    var selected by remember { mutableStateOf(AppIconManager.current(context)) }
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        AppIconVariant.entries.chunked(3).forEach { row ->
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEach { variant ->
+                    val isSelected = variant == selected
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable {
+                                if (variant != selected && AppIconManager.apply(context, variant)) {
+                                    selected = variant
+                                    android.widget.Toast
+                                        .makeText(context, "${variant.label} icon set. Your launcher may take a moment to refresh.", android.widget.Toast.LENGTH_SHORT)
+                                        .show()
+                                }
+                            }
+                            .padding(vertical = 6.dp)
+                            .testTag("app_icon_${variant.id}")
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(64.dp)
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(variant.backgroundColor)
+                                .border(
+                                    width = if (isSelected) 2.5.dp else 1.dp,
+                                    color = if (isSelected) palette.accentPrimary else palette.border,
+                                    shape = RoundedCornerShape(18.dp)
+                                )
+                        ) {
+                            Image(
+                                painter = painterResource(id = variant.foregroundRes),
+                                contentDescription = "${variant.label} app icon",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer { scaleX = 1.5f; scaleY = 1.5f }
+                            )
                         }
+                        Text(
+                            text = variant.label,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (isSelected) palette.accentPrimary else palette.muted,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
                     }
                 }
+                repeat(3 - row.size) { Spacer(modifier = Modifier.weight(1f)) }
             }
         }
     }

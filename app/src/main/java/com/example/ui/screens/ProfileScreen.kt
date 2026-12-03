@@ -2,6 +2,13 @@ package com.example.ui.screens
 
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import com.example.ui.components.ThemeAccentGrid
+import com.example.ui.components.AppIconPicker
+import com.example.ui.viewmodel.CatalogSyncStatus
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -298,89 +305,11 @@ fun ProfileScreen(
 
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             SettingsGearButton(onClick = onOpenSettings)
-                            if (currentUser != null) {
-                                IconButton(
-                                    onClick = {
-                                        onButtonClickSfx()
-                                        onSignOut()
-                                    },
-                                    modifier = Modifier
-                                        .size(44.dp)
-                                        .testTag("sign_out_button")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.Logout,
-                                        contentDescription = "Sign out of Google account",
-                                        tint = palette.muted,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                            }
+                            
                         }
                     }
 
-                    if (currentUser == null) {
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Surface(
-                            color = palette.frostSurface,
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, palette.accentPrimary.copy(alpha = 0.45f)),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("optional_google_signin_card")
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.CloudUpload,
-                                        contentDescription = null,
-                                        tint = palette.accentPrimary,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Column {
-                                        Text(
-                                            text = "Preview / Guest Collector Mode",
-                                            style = MaterialTheme.typography.labelLarge,
-                                            color = palette.ink
-                                        )
-                                        Text(
-                                            text = "Optional: Sign in with Google for cloud backup & live P2P",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = palette.muted
-                                        )
-                                    }
-                                }
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Button(
-                                    onClick = {
-                                        onButtonClickSfx()
-                                        onGoogleSignInClick(context)
-                                    },
-                                    enabled = !isSigningIn,
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = palette.buttonPrimary,
-                                        contentColor = Color.White
-                                    ),
-                                    shape = RoundedCornerShape(999.dp),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                    modifier = Modifier.testTag("profile_google_signin_button")
-                                ) {
-                                    Text(
-                                        text = if (isSigningIn) "..." else "Sign In",
-                                        style = MaterialTheme.typography.labelMedium
-                                    )
-                                }
-                            }
-                        }
-                    }
+
 
                     Spacer(modifier = Modifier.height(12.dp))
                     Row(
@@ -393,54 +322,7 @@ fun ProfileScreen(
                             DiamondsPill(diamonds = uiState.wallet.diamonds)
                         }
 
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            OutlinedButton(
-                                onClick = {
-                                    onButtonClickSfx()
-                                    showEditCosmetics = true
-                                },
-                                shape = RoundedCornerShape(999.dp),
-                                border = BorderStroke(1.dp, palette.accentPrimary.copy(alpha = 0.55f)),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                modifier = Modifier.testTag("profile_edit_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Edit,
-                                    contentDescription = null,
-                                    tint = palette.accentPrimary,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                                Spacer(modifier = Modifier.width(5.dp))
-                                Text(
-                                    text = "Edit",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = palette.accentPrimary
-                                )
-                            }
-                            OutlinedButton(
-                                onClick = {
-                                    onButtonClickSfx()
-                                    showSelfProfilePreview = true
-                                },
-                                shape = RoundedCornerShape(999.dp),
-                                border = BorderStroke(1.dp, palette.accentPrimary.copy(alpha = 0.55f)),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                modifier = Modifier.testTag("profile_preview_public_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Visibility,
-                                    contentDescription = null,
-                                    tint = palette.accentPrimary,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                                Spacer(modifier = Modifier.width(5.dp))
-                                Text(
-                                    text = "Public Card",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = palette.accentPrimary
-                                )
-                            }
-                        }
+
                     }
 
                     // Pinned Showcase Badges: Icon-Only Medallions (text shows on tap/hover!)
@@ -518,6 +400,33 @@ fun ProfileScreen(
                     }
                 }
             }
+        }
+
+        // Settings: theme, app icon, profile tools, account and catalog sync all live here
+        item {
+            ProfileSettingsCard(
+                currentUser = currentUser,
+                isSigningIn = isSigningIn,
+                syncStatus = uiState.syncStatus,
+                lastSyncedMs = uiState.wallet.catalogLastSyncedMs,
+                onEditProfile = {
+                    onButtonClickSfx()
+                    showEditCosmetics = true
+                },
+                onPublicCard = {
+                    onButtonClickSfx()
+                    showSelfProfilePreview = true
+                },
+                onGoogleSignIn = {
+                    onButtonClickSfx()
+                    onGoogleSignInClick(context)
+                },
+                onSignOut = {
+                    onButtonClickSfx()
+                    onSignOut()
+                },
+                onSyncCatalog = onSyncCatalog
+            )
         }
 
         // KPI Stats Grid
@@ -810,14 +719,7 @@ fun ProfileScreen(
             }
         }
 
-        // MLBBDex API Sync Banner
-        item {
-            CatalogSyncStatusCard(
-                syncStatus = uiState.syncStatus,
-                lastSyncedMs = uiState.wallet.catalogLastSyncedMs,
-                onRefresh = onSyncCatalog
-            )
-        }
+
 
         // Achievements & Showcase Badges Section (Icon-Only Grid; text revealed on tap/hover!)
         item {
@@ -1633,6 +1535,167 @@ private fun CosmeticPickChip(
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center
             )
+        }
+    }
+}
+
+@Composable
+private fun ProfileSettingsCard(
+    currentUser: AuthenticatedUser?,
+    isSigningIn: Boolean,
+    syncStatus: CatalogSyncStatus,
+    lastSyncedMs: Long,
+    onEditProfile: () -> Unit,
+    onPublicCard: () -> Unit,
+    onGoogleSignIn: () -> Unit,
+    onSignOut: () -> Unit,
+    onSyncCatalog: () -> Unit
+) {
+    val palette = CollectorTheme.colors
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    FrostedGlassCard(
+        cornerRadius = 22.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("profile_settings_card")
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable { expanded = !expanded }
+                    .testTag("profile_settings_header")
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Settings,
+                    contentDescription = null,
+                    tint = palette.accentPrimary,
+                    modifier = Modifier.size(22.dp)
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "SETTINGS",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = palette.ink
+                    )
+                    Text(
+                        text = "Theme, app icon, profile, account and data",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = palette.muted
+                    )
+                }
+                Icon(
+                    imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                    contentDescription = if (expanded) "Collapse settings" else "Expand settings",
+                    tint = palette.muted
+                )
+            }
+
+            AnimatedVisibility(visible = expanded) {
+                Column(
+                    modifier = Modifier.padding(top = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    SettingsSection(title = "THEME") { ThemeAccentGrid() }
+                    SettingsSection(title = "APP ICON") { AppIconPicker() }
+                    SettingsSection(title = "PROFILE") {
+                        SettingsActionRow(
+                            icon = Icons.Default.Edit,
+                            title = "Edit profile",
+                            subtitle = "Collector tag, frame and binder",
+                            onClick = onEditProfile,
+                            tag = "settings_edit_profile"
+                        )
+                        SettingsActionRow(
+                            icon = Icons.Default.Visibility,
+                            title = "Public card",
+                            subtitle = "See how other collectors see you",
+                            onClick = onPublicCard,
+                            tag = "settings_public_card"
+                        )
+                    }
+                    SettingsSection(title = "ACCOUNT") {
+                        if (currentUser == null) {
+                            SettingsActionRow(
+                                icon = Icons.Default.CloudUpload,
+                                title = if (isSigningIn) "Signing in..." else "Sign in with Google",
+                                subtitle = "Guest mode now. Sign in for cloud backup and live trading",
+                                onClick = { if (!isSigningIn) onGoogleSignIn() },
+                                tag = "profile_google_signin_button"
+                            )
+                        } else {
+                            SettingsActionRow(
+                                icon = Icons.AutoMirrored.Filled.Logout,
+                                title = "Sign out",
+                                subtitle = currentUser.email.orEmpty().ifBlank { "Signed in with Google" },
+                                onClick = onSignOut,
+                                tag = "sign_out_button"
+                            )
+                        }
+                    }
+                    SettingsSection(title = "DATA") {
+                        CatalogSyncStatusCard(
+                            syncStatus = syncStatus,
+                            lastSyncedMs = lastSyncedMs,
+                            onRefresh = onSyncCatalog
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsSection(title: String, content: @Composable () -> Unit) {
+    val palette = CollectorTheme.colors
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelMedium,
+            color = palette.accentPrimary
+        )
+        content()
+    }
+}
+
+@Composable
+private fun SettingsActionRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    tag: String
+) {
+    val palette = CollectorTheme.colors
+    Surface(
+        color = palette.frostSurface,
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, palette.border),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .testTag(tag)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = palette.accentPrimary,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Column {
+                Text(text = title, style = MaterialTheme.typography.labelLarge, color = palette.ink)
+                Text(text = subtitle, style = MaterialTheme.typography.labelSmall, color = palette.muted)
+            }
         }
     }
 }

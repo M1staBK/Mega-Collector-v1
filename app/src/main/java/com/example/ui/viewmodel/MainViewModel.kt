@@ -162,7 +162,7 @@ data class MegaCollectorUiState(
 )
 
 /** The loading screen stays at least this long so its intro animation can play. */
-private const val MIN_PRELOAD_SCREEN_MS = 3_200L
+private const val MIN_PRELOAD_SCREEN_MS = 2_400L
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val db = MegaCollectorDatabase.getInstance(application)
@@ -389,17 +389,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     }
             }
             if (count > 0) {
-                // Catalog already on the phone (older than a day): refresh it, but wait at most 45 s for it.
+                // Catalog already on the phone (older than a day): refresh it, but wait at most 8 s for it.
                 // The refresh keeps running in the background if it needs longer, so the start never hangs.
                 val syncJob = viewModelScope.launch { runCatalogSync() }
                 val waitStart = System.currentTimeMillis()
-                while (syncJob.isActive && System.currentTimeMillis() - waitStart < 45_000L) {
+                while (syncJob.isActive && System.currentTimeMillis() - waitStart < 8_000L) {
                     delay(250L)
-                    val f = ((System.currentTimeMillis() - waitStart) / 45_000f).coerceIn(0f, 1f)
+                    val f = ((System.currentTimeMillis() - waitStart) / 8_000f).coerceIn(0f, 1f)
                     _preloadProgress.value = 0.24f + 0.20f * f
                 }
             } else {
-                runCatalogSync()
+                // First start, nothing saved yet: wait up to 30 s, then open the app while the import goes on
+                val syncJob = viewModelScope.launch { runCatalogSync() }
+                val waitStart = System.currentTimeMillis()
+                while (syncJob.isActive && System.currentTimeMillis() - waitStart < 30_000L) {
+                    delay(250L)
+                    val f = ((System.currentTimeMillis() - waitStart) / 30_000f).coerceIn(0f, 1f)
+                    _preloadProgress.value = 0.24f + 0.20f * f
+                }
             }
         } else {
             syncCatalog()
@@ -414,7 +421,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             // second start inside that time needs no network at all. The meta server paces its own queue
             // (4 at once, 100 ms apart), and the ranks are asked one after the other to stay far from any limit.
             val metaIconUrls = ArrayList<String>()
-            withTimeoutOrNull(30_000L) {
+            withTimeoutOrNull(10_000L) {
                 val ranks = MetaRankFilter.entries
                 ranks.forEachIndexed { index, rank ->
                     roneRepository.fetchMetaHeroStats(rank, emptyList(), forceRefresh = false)
@@ -430,32 +437,55 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
 
-            // Step 2: every skin picture and hero icon, as the small copies the app shows. They come through the
-            // image CDN (wsrv.nl), never straight from mlbbdex.com, so the API's request limit is not touched.
-            // Six at a time; pictures already on the phone come straight from disk, so only the first start is long.
-            val dataUrls = LinkedHashSet<String>()
-            (ownedUrls + catalogUrls + metaIconUrls)
-                .filter { it.isNotBlank() }
-                .forEach { dataUrls.add(mlbbCompactSquareDataUrl(it)) }
-            ownedUrls.filter { it.isNotBlank() }.forEach { dataUrls.add(mlbbCompactCardDataUrl(it)) }
-            val targets = dataUrls.toList()
-            val total = targets.size
-            if (total > 0) {
-                val loader = Coil.imageLoader(ctx)
+            // Step 2: pictures. The ones the first screens need (your cards, hero icons, the newest skins) load
+            // while the loading screen is up, for 7 seconds at most. Every other skin picture and hero icon keeps
+            // loading quietly in the background afterwards, a few at a time, so the app opens fast and the
+            // image CDN (wsrv.nl, never mlbbdex.com directly) is not flooded.
+            val squareOf = { u: String -> mlbbCompactSquareDataUrl(u) }
+            val priority = LinkedHashSet<String>()
+            ownedUrls.filter { it.isNotBlank() }.forEach { priority.add(squareOf(it)) }
+            metaIconUrls.forEach { priority.add(squareOf(it)) }
+            catalogUrls.filter { it.isNotBlank() }.take(48).forEach { priority.add(squareOf(it)) }
+
+            val everything = LinkedHashSet<String>(priority)
+            catalogUrls.filter { it.isNotBlank() }.forEach { everything.add(squareOf(it)) }
+            ownedUrls.filter { it.isNotBlank() }.forEach { everything.add(mlbbCompactCardDataUrl(it)) }
+
+            val loader = Coil.imageLoader(ctx)
+            val finished = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+            val priorityList = priority.toList()
+            if (priorityList.isNotEmpty()) {
                 val completed = AtomicInteger(0)
-                val semaphore = Semaphore(6)
-                // A very slow connection must not trap the player: after 150 s the rest loads on demand.
-                withTimeoutOrNull(150_000L) {
+                val semaphore = Semaphore(8)
+                withTimeoutOrNull(7_000L) {
                     coroutineScope {
-                        targets.map { dataUrl ->
+                        priorityList.map { dataUrl ->
                             async(Dispatchers.IO) {
                                 semaphore.withPermit {
                                     runCatching { loader.execute(buildMlbbDiskWarmRequest(ctx, dataUrl)) }
+                                    finished.add(dataUrl)
                                     val done = completed.incrementAndGet()
-                                    if (done % 4 == 0 || done == total) {
+                                    if (done % 3 == 0 || done == priorityList.size) {
                                         _preloadProgress.value =
-                                            (0.58f + 0.39f * (done.toFloat() / total)).coerceAtMost(0.97f)
+                                            (0.58f + 0.38f * (done.toFloat() / priorityList.size)).coerceAtMost(0.96f)
                                     }
+                                }
+                            }
+                        }.awaitAll()
+                    }
+                }
+            }
+
+            // The rest, in the background (not part of the loading screen)
+            val remaining = everything.filter { it !in finished }
+            if (remaining.isNotEmpty()) {
+                viewModelScope.launch(Dispatchers.IO) {
+                    val gate = Semaphore(4)
+                    coroutineScope {
+                        remaining.map { dataUrl ->
+                            async {
+                                gate.withPermit {
+                                    runCatching { loader.execute(buildMlbbDiskWarmRequest(ctx, dataUrl)) }
                                 }
                             }
                         }.awaitAll()
