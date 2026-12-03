@@ -1009,6 +1009,8 @@ fun AppPreloadOverlay(
             .fillMaxSize()
             .testTag("app_preload_overlay")
     ) {
+        // Made-up build prompts drifting up behind the logo, title and bar
+        PromptBubblesBackdrop()
         Column(
             modifier = Modifier
                 .align(Alignment.Center)
@@ -1080,6 +1082,34 @@ fun AppPreloadOverlay(
                         .clip(RoundedCornerShape(999.dp))
                         .background(palette.accentPrimary)
                 )
+            }
+
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.padding(top = 6.dp)
+            ) {
+                Text(
+                    text = "made by bk ❤️",
+                    fontFamily = com.example.ui.theme.FredokaFontFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 16.sp,
+                    letterSpacing = 0.5.sp,
+                    color = palette.ink
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Text(
+                        text = "with the help of Claude",
+                        fontFamily = com.example.ui.theme.NunitoFontFamily,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 11.sp,
+                        color = palette.muted
+                    )
+                    ClaudeSparkMark(size = 13.dp)
+                }
             }
         }
     }
