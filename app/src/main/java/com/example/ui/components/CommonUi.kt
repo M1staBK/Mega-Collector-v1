@@ -196,6 +196,29 @@ fun buildMlbbSquareImageRequest(
     return builder.build()
 }
 
+/** Address of the small square copy used by binder slots and hero icons (same size as buildMlbbSquareImageRequest). */
+fun mlbbCompactSquareDataUrl(url: String): String = ImageCdn.resized(url, (380 * 3) / 2)
+
+/** Address of the small card copy used by the vault (same as buildMlbbCardImageRequest with compact = true). */
+fun mlbbCompactCardDataUrl(url: String): String = ImageCdn.resized(url, 640)
+
+/**
+ * Downloads a picture into the disk cache only: it is decoded at a tiny size and never kept in memory, so
+ * preloading thousands of pictures at start costs almost nothing, and later screens find them on disk.
+ */
+fun buildMlbbDiskWarmRequest(context: Context, dataUrl: String): ImageRequest =
+    ImageRequest.Builder(context.applicationContext)
+        .data(dataUrl)
+        .addHeader("User-Agent", "Mozilla/5.0 (Linux; Android 14) MegaCollector/3.0")
+        .addHeader("Accept", "image/webp,image/png,image/jpeg,*/*")
+        .size(48, 48)
+        .precision(Precision.INEXACT)
+        .allowHardware(false)
+        .memoryCachePolicy(CachePolicy.DISABLED)
+        .diskCachePolicy(CachePolicy.ENABLED)
+        .crossfade(false)
+        .build()
+
 @Composable
 fun rememberMlbbImageRequest(
     url: String,

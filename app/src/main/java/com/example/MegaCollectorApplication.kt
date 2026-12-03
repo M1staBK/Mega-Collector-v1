@@ -22,6 +22,8 @@ class MegaCollectorApplication : Application(), ImageLoaderFactory {
         // Declared first, before any image or API request goes out.
         MlbbDexClient.declareRequestLimits()
         MobaMetaRepository.declareRequestLimits()
+        // The image CDN: up to 6 at once, 30 ms apart, so preloading every picture stays gentle on it too.
+        com.example.data.remote.RequestGates.declare("wsrv.nl", com.example.data.remote.RequestPolicy(minIntervalMs = 30L, maxInFlight = 6))
         // Daily background refresh at a fixed time of day (see DailySyncScheduler)
         runCatching { com.example.data.sync.DailySyncScheduler.schedule(this) }
     }
