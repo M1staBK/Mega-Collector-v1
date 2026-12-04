@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -94,7 +96,11 @@ fun HolographicCardView(
     val pitch = tiltState?.pitchDegrees ?: 0f
     val roll = tiltState?.rollDegrees ?: 0f
     val density = LocalDensity.current.density
-    val isFullArtLegend = card.rarity == SkinRarity.LEGEND
+    // STANDARD: smaller framed art on an auto-filled background. FULL_ART: edge to edge (some Epic / Luckybox
+    // skins). POP_OUT: Collector and Legend, the hero breaks out of the frame in 3D.
+    val cardStyle = remember(card.rarity, card.heroName, card.skinName) { cardStyleFor(card) }
+    val isFullArtLegend = cardStyle != CardStyle.STANDARD
+    val popPad = if (cardStyle == CardStyle.POP_OUT) (if (compact) 6.dp else 10.dp) else 0.dp
 
     val infiniteTransition = rememberInfiniteTransition(label = "card_holo")
     val shimmerShift by infiniteTransition.animateFloat(
@@ -178,7 +184,7 @@ fun HolographicCardView(
     }
 
     val cardShape = RoundedCornerShape(if (compact) 14.dp else 18.dp)
-    val framePad = if (compact) 4.dp else 7.dp
+    val framePad = if (compact) 8.dp else 12.dp
     val artCorner = RoundedCornerShape(if (compact) 9.dp else 12.dp)
 
     BoxWithConstraints(
@@ -214,31 +220,49 @@ fun HolographicCardView(
         val narrowMiniCard = compact && maxWidth < 135.dp
 
         if (isFullArtLegend) {
-            // FULL-ART LEGEND RENDER: Edge-to-edge artwork filling entire card with smooth dark scrim at bottom
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .offset {
-                        IntOffset(
-                            x = (-roll * 0.55f).roundToInt(),
-                            y = (pitch * 0.55f).roundToInt()
+            // FULL-ART RENDER. The background is auto-filled from the art itself, so nothing ever looks empty.
+            AutoFillBackdrop(
+                imageUrl = card.imageUrl,
+                accent = card.rarity.primaryColor,
+                colorFilter = imageColorFilter,
+                modifier = Modifier.fillMaxSize()
+            )
+            if (cardStyle == CardStyle.POP_OUT) {
+                PopOutArt(
+                    imageUrl = card.imageUrl,
+                    description = "${card.heroName} ${card.skinName} 3D full art ${card.rarity.displayName} skin",
+                    colorFilter = imageColorFilter,
+                    compact = compact,
+                    frameBrush = borderBrush,
+                    offsetX = (-roll * 0.55f).roundToInt(),
+                    offsetY = (pitch * 0.55f).roundToInt()
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .offset {
+                            IntOffset(
+                                x = (-roll * 0.55f).roundToInt(),
+                                y = (pitch * 0.55f).roundToInt()
+                            )
+                        }
+                ) {
+                    if (card.imageUrl.isNotBlank()) {
+                        val request = rememberMlbbImageRequest(card.imageUrl, compact = compact)
+                        val fallbackPainter = painterResource(id = R.drawable.bg_mlbb_card_art)
+                        AsyncImage(
+                            model = request,
+                            contentDescription = "${card.heroName} ${card.skinName} full art ${card.rarity.displayName} skin",
+                            contentScale = ContentScale.Crop,
+                            placeholder = fallbackPainter,
+                            error = fallbackPainter,
+                            colorFilter = imageColorFilter,
+                            modifier = Modifier.fillMaxSize()
                         )
+                    } else {
+                        SkinFallbackArt(modifier = Modifier.fillMaxSize())
                     }
-            ) {
-                if (card.imageUrl.isNotBlank()) {
-                    val request = rememberMlbbImageRequest(card.imageUrl, compact = compact)
-                    val fallbackPainter = painterResource(id = R.drawable.bg_mlbb_card_art)
-                    AsyncImage(
-                        model = request,
-                        contentDescription = "${card.heroName} ${card.skinName} full art Legend skin",
-                        contentScale = ContentScale.Crop,
-                        placeholder = fallbackPainter,
-                        error = fallbackPainter,
-                        colorFilter = imageColorFilter,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                } else {
-                    SkinFallbackArt(modifier = Modifier.fillMaxSize())
                 }
             }
 
@@ -288,8 +312,8 @@ fun HolographicCardView(
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .padding(
-                        horizontal = if (compact) 6.dp else 11.dp,
-                        vertical = if (compact) 5.dp else 10.dp
+                        horizontal = (if (compact) 6.dp else 11.dp) + popPad,
+                        vertical = (if (compact) 5.dp else 10.dp) + popPad
                     ),
                 verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 7.dp)
             ) {
@@ -309,15 +333,22 @@ fun HolographicCardView(
             }
         } else {
             // STANDARD TCG-INSPIRED CARD FRAME: Matte slate-charcoal body, framed top art, clean quote box, bold footer
+            // Auto-filled background: the art's own colours stretched over the whole card, kept dark for the text
+            AutoFillBackdrop(
+                imageUrl = card.imageUrl,
+                accent = card.rarity.primaryColor,
+                colorFilter = imageColorFilter,
+                modifier = Modifier.fillMaxSize()
+            )
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            0.0f to Color(0xFF2B2738),
-                            0.55f to Color(0xFF232030),
-                            0.82f to Color(0xFF1B1B27),
-                            1.0f to Color(0xFF14151E)
+                            0.0f to Color(0x8C2B2738),
+                            0.55f to Color(0xB3232030),
+                            0.82f to Color(0xD11B1B27),
+                            1.0f to Color(0xEB14151E)
                         )
                     )
             )
@@ -342,12 +373,12 @@ fun HolographicCardView(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(start = framePad, top = framePad, end = framePad)
-                        .aspectRatio(if (compact) 1.08f else 1.03f)
+                        .aspectRatio(if (compact) 1.14f else 1.1f)
                         .clip(artCorner)
                         .background(Color(0xFF0E1019))
                         .border(
-                            width = if (compact) 0.9.dp else 1.25.dp,
-                            color = card.rarity.primaryColor.copy(alpha = 0.85f),
+                            width = if (compact) 1.4.dp else 2.dp,
+                            brush = borderBrush,
                             shape = artCorner
                         )
                 ) {
@@ -396,6 +427,13 @@ fun HolographicCardView(
                         )
                     }
                 }
+
+                RarityRibbon(
+                    card = card,
+                    compact = compact,
+                    narrowMiniCard = narrowMiniCard,
+                    modifier = Modifier.padding(horizontal = framePad)
+                )
 
                 Box(
                     modifier = Modifier
@@ -575,6 +613,270 @@ fun HolographicCardView(
                 }
             }
         }
+    }
+}
+
+private enum class CardStyle { STANDARD, FULL_ART, POP_OUT }
+
+/** Collector and Legend pop out of the frame; roughly one in three Epic / Luckybox skins is a full art. */
+private fun cardStyleFor(card: OwnedCard): CardStyle {
+    val tier = card.rarity.tierRank
+    return when {
+        tier >= 6 -> CardStyle.POP_OUT
+        tier in 4..5 && Math.floorMod((card.heroName + "|" + card.skinName).hashCode(), 3) == 0 -> CardStyle.FULL_ART
+        else -> CardStyle.STANDARD
+    }
+}
+
+/**
+ * "Generative fill" look without any server: the art is decoded tiny and stretched over the whole card, which
+ * turns it into a soft extension of its own colours, then a dark scrim and a rarity glow keep text readable.
+ */
+@Composable
+private fun AutoFillBackdrop(
+    imageUrl: String,
+    accent: Color,
+    colorFilter: ColorFilter?,
+    modifier: Modifier = Modifier
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    Box(modifier = modifier.background(Color(0xFF14151E))) {
+        if (imageUrl.isNotBlank()) {
+            val request = remember(imageUrl) {
+                coil.request.ImageRequest.Builder(context.applicationContext)
+                    .data(mlbbCompactSquareDataUrl(imageUrl))
+                    .size(40, 40)
+                    .precision(coil.size.Precision.INEXACT)
+                    .crossfade(true)
+                    .build()
+            }
+            AsyncImage(
+                model = request,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                filterQuality = androidx.compose.ui.graphics.FilterQuality.Low,
+                colorFilter = colorFilter,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = 1.3f
+                        scaleY = 1.3f
+                        alpha = 0.95f
+                    }
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(accent.copy(alpha = 0.22f), Color.Transparent),
+                        center = Offset(300f, 160f),
+                        radius = 620f
+                    )
+                )
+        )
+    }
+}
+
+/** Big rarity label under the art: name in a glossy pill, a star row for the tier, fading lines either side. */
+@Composable
+private fun RarityRibbon(
+    card: OwnedCard,
+    compact: Boolean,
+    narrowMiniCard: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val rarity = card.rarity
+    val accent = rarity.primaryColor
+    val maxTier = SkinRarity.entries.maxOf { it.tierRank }
+    val textShadow = androidx.compose.ui.text.TextStyle(
+        shadow = androidx.compose.ui.graphics.Shadow(
+            color = Color.Black.copy(alpha = 0.55f),
+            offset = Offset(0f, 1.5f),
+            blurRadius = 3f
+        )
+    )
+    androidx.compose.foundation.layout.Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = if (compact) 4.dp else 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(1.dp)
+                .background(Brush.horizontalGradient(listOf(Color.Transparent, accent.copy(alpha = 0.85f))))
+        )
+        androidx.compose.foundation.layout.Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .padding(horizontal = 6.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(accent.copy(alpha = 0.96f), rarity.secondaryColor.copy(alpha = 0.96f))
+                    )
+                )
+                .border(1.dp, Color.White.copy(alpha = 0.45f), RoundedCornerShape(999.dp))
+                .padding(
+                    horizontal = if (compact) 8.dp else 14.dp,
+                    vertical = if (compact) 1.5.dp else 3.dp
+                )
+        ) {
+            Text(
+                text = rarity.displayName.uppercase(),
+                color = Color.White,
+                style = textShadow,
+                fontFamily = com.example.ui.theme.FredokaFontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = when {
+                    narrowMiniCard -> 8.sp
+                    compact -> 9.5.sp
+                    else -> 13.sp
+                },
+                letterSpacing = 1.4.sp,
+                maxLines = 1
+            )
+            if (!narrowMiniCard) {
+                androidx.compose.foundation.layout.Spacer(modifier = Modifier.width(if (compact) 4.dp else 6.dp))
+                Text(
+                    text = "★".repeat(rarity.tierRank) + "☆".repeat(maxTier - rarity.tierRank),
+                    color = Color(0xFFFFF3C4),
+                    style = textShadow,
+                    fontSize = if (compact) 7.sp else 10.sp,
+                    maxLines = 1
+                )
+            }
+        }
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(1.dp)
+                .background(Brush.horizontalGradient(listOf(accent.copy(alpha = 0.85f), Color.Transparent)))
+        )
+    }
+}
+
+/**
+ * Full art in a frame, with the hero breaking out of it. The same picture is drawn twice in a box that is a
+ * little bigger than the frame window: once clipped to the window, and once on top with a soft oval mask, so the
+ * head and shoulders cross the frame border at the top while the rest stays inside.
+ */
+@Composable
+private fun PopOutArt(
+    imageUrl: String,
+    description: String,
+    colorFilter: ColorFilter?,
+    compact: Boolean,
+    frameBrush: Brush,
+    offsetX: Int,
+    offsetY: Int,
+    modifier: Modifier = Modifier
+) {
+    val inset = if (compact) 8.dp else 12.dp
+    val bleedSide = if (compact) 4.dp else 7.dp
+    val bleedTop = if (compact) 8.dp else 14.dp
+    val corner = if (compact) 10.dp else 14.dp
+    val frameWidth = if (compact) 1.8.dp else 2.6.dp
+    val maxShiftPx = with(LocalDensity.current) { (bleedSide - 1.dp).toPx() }
+    val shiftX = offsetX.toFloat().coerceIn(-maxShiftPx, maxShiftPx).roundToInt()
+    val shiftY = offsetY.toFloat().coerceIn(-maxShiftPx, maxShiftPx).roundToInt()
+
+    val art: @Composable () -> Unit = {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .offset { IntOffset(shiftX, shiftY) }
+        ) {
+            if (imageUrl.isNotBlank()) {
+                val request = rememberMlbbImageRequest(imageUrl, compact = compact)
+                val fallbackPainter = painterResource(id = R.drawable.bg_mlbb_card_art)
+                AsyncImage(
+                    model = request,
+                    contentDescription = description,
+                    contentScale = ContentScale.Crop,
+                    placeholder = fallbackPainter,
+                    error = fallbackPainter,
+                    colorFilter = colorFilter,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                SkinFallbackArt(modifier = Modifier.fillMaxSize())
+            }
+        }
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(
+                start = inset - bleedSide,
+                end = inset - bleedSide,
+                top = inset - bleedTop,
+                bottom = inset
+            )
+    ) {
+        // 1) the picture, clipped to the frame window
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .drawWithContent {
+                    val l = bleedSide.toPx()
+                    val tp = bleedTop.toPx()
+                    val windowPath = androidx.compose.ui.graphics.Path().apply {
+                        addRoundRect(
+                            androidx.compose.ui.geometry.RoundRect(
+                                l, tp, size.width - l, size.height, corner.toPx(), corner.toPx()
+                            )
+                        )
+                    }
+                    clipPath(windowPath) { this@drawWithContent.drawContent() }
+                }
+        ) { art() }
+
+        // 2) the frame border
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val l = bleedSide.toPx()
+            val tp = bleedTop.toPx()
+            drawRoundRect(
+                brush = frameBrush,
+                topLeft = Offset(l, tp),
+                size = androidx.compose.ui.geometry.Size(size.width - 2 * l, size.height - tp),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(corner.toPx()),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = frameWidth.toPx())
+            )
+        }
+
+        // 3) the same picture on top of the frame, only inside a soft oval around the hero
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    val cx = size.width * 0.5f
+                    val cy = size.height * 0.30f
+                    val rx = size.width * 0.40f
+                    val ry = size.height * 0.40f
+                    withTransform({ scale(1f, ry / rx, Offset(cx, cy)) }) {
+                        drawRect(
+                            brush = Brush.radialGradient(
+                                0.0f to Color.Black,
+                                0.60f to Color.Black,
+                                1.0f to Color.Transparent,
+                                center = Offset(cx, cy),
+                                radius = rx
+                            ),
+                            topLeft = Offset(-size.width * 3f, -size.height * 3f),
+                            size = androidx.compose.ui.geometry.Size(size.width * 7f, size.height * 7f),
+                            blendMode = BlendMode.DstIn
+                        )
+                    }
+                }
+        ) { art() }
     }
 }
 
