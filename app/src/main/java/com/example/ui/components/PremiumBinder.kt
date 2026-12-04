@@ -566,12 +566,16 @@ private fun LeatherCover(binder: CardBinderDesign, totalCollected: Int) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Icon(
-                imageVector = Icons.Default.AutoAwesome,
-                contentDescription = null,
-                tint = binder.trimGold,
-                modifier = Modifier.size(30.dp)
-            )
+            if (binder.emblem != null) {
+                Text(text = binder.emblem, fontSize = 34.sp)
+            } else {
+                Icon(
+                    imageVector = Icons.Default.AutoAwesome,
+                    contentDescription = null,
+                    tint = binder.trimGold,
+                    modifier = Modifier.size(30.dp)
+                )
+            }
             Text(
                 text = binder.name.uppercase(),
                 style = MaterialTheme.typography.titleMedium.copy(

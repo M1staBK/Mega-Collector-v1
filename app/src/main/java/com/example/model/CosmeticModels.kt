@@ -22,7 +22,9 @@ data class ProfileFrameItem(
     val achievementUnlockHint: String? = null,
     val primaryColor: Color,
     val secondaryColor: Color,
-    val glowColor: Color
+    val glowColor: Color,
+    /** Optional holiday sticker (an emoji) drawn on the frame. */
+    val emblem: String? = null
 ) {
     val isAchievementExclusive: Boolean get() = achievementUnlockHint != null
     val isFreeDefault: Boolean get() = diamondCost == 0 && !isAchievementExclusive
@@ -49,7 +51,9 @@ data class CardBinderDesign(
     val coverSecondary: Color,
     val spineColor: Color,
     val trimGold: Color,
-    val ringColor: Color
+    val ringColor: Color,
+    /** Optional holiday sticker (an emoji) drawn on the cover. */
+    val emblem: String? = null
 ) {
     val isAchievementExclusive: Boolean get() = achievementUnlockHint != null
     val isFreeDefault: Boolean get() = diamondCost == 0 && !isAchievementExclusive
@@ -188,6 +192,149 @@ object CosmeticCatalog {
             primaryColor = Color(0xFFF97316),
             secondaryColor = Color(0xFF1C0F08),
             glowColor = Color(0xFFFDBA74)
+        ),
+        ProfileFrameItem(
+            id = "frame_h_christmas",
+            name = "Candy Cane Wreath",
+            description = "Red and evergreen wreath for the Christmas season.",
+            style = ProfileFrameStyle.ROYAL_CROWN,
+            diamondCost = 26,
+            primaryColor = Color(0xFFDC2626),
+            secondaryColor = Color(0xFF14532D),
+            glowColor = Color(0xFFBBF7D0),
+            emblem = "🎄"
+        ),
+        ProfileFrameItem(
+            id = "frame_h_snow",
+            name = "Frostbite Snowflake",
+            description = "Icy blue frame with drifting snowflakes.",
+            style = ProfileFrameStyle.CYBER_PRISM,
+            diamondCost = 26,
+            primaryColor = Color(0xFF38BDF8),
+            secondaryColor = Color(0xFF0C4A6E),
+            glowColor = Color(0xFFE0F2FE),
+            emblem = "❄️"
+        ),
+        ProfileFrameItem(
+            id = "frame_h_newyear",
+            name = "Midnight Countdown",
+            description = "Gold fireworks for New Year's Eve.",
+            style = ProfileFrameStyle.MEGA_AURUM,
+            diamondCost = 30,
+            primaryColor = Color(0xFFFACC15),
+            secondaryColor = Color(0xFF1E1B4B),
+            glowColor = Color(0xFFFEF08A),
+            emblem = "🎆"
+        ),
+        ProfileFrameItem(
+            id = "frame_h_lunar",
+            name = "Lantern Dragon",
+            description = "Lunar New Year red and gold with glowing lanterns.",
+            style = ProfileFrameStyle.EXALTED_FLAME,
+            diamondCost = 30,
+            primaryColor = Color(0xFFDC2626),
+            secondaryColor = Color(0xFF7F1D1D),
+            glowColor = Color(0xFFFDE047),
+            emblem = "🏮"
+        ),
+        ProfileFrameItem(
+            id = "frame_h_valentine",
+            name = "Heartstring Halo",
+            description = "Soft pink halo for Valentine's Day.",
+            style = ProfileFrameStyle.CLASSIC_RING,
+            diamondCost = 24,
+            primaryColor = Color(0xFFEC4899),
+            secondaryColor = Color(0xFF831843),
+            glowColor = Color(0xFFFBCFE8),
+            emblem = "💖"
+        ),
+        ProfileFrameItem(
+            id = "frame_h_halloween",
+            name = "Haunted Bolt",
+            description = "Pumpkin orange lightning over a midnight purple.",
+            style = ProfileFrameStyle.OBSIDIAN_LIGHTNING,
+            diamondCost = 28,
+            primaryColor = Color(0xFFF97316),
+            secondaryColor = Color(0xFF2E1065),
+            glowColor = Color(0xFFFDBA74),
+            emblem = "🎃"
+        ),
+        ProfileFrameItem(
+            id = "frame_h_easter",
+            name = "Spring Bloom",
+            description = "Pastel spring colours for Easter.",
+            style = ProfileFrameStyle.CLASSIC_RING,
+            diamondCost = 22,
+            primaryColor = Color(0xFFC4B5FD),
+            secondaryColor = Color(0xFF059669),
+            glowColor = Color(0xFFFDF4FF),
+            emblem = "🐣"
+        ),
+        ProfileFrameItem(
+            id = "frame_h_eid",
+            name = "Crescent Lantern",
+            description = "Emerald and gold crescent for Eid.",
+            style = ProfileFrameStyle.ROYAL_CROWN,
+            diamondCost = 28,
+            primaryColor = Color(0xFF10B981),
+            secondaryColor = Color(0xFF064E3B),
+            glowColor = Color(0xFFFDE68A),
+            emblem = "🌙"
+        ),
+        ProfileFrameItem(
+            id = "frame_h_diwali",
+            name = "Diya Glow",
+            description = "Warm amber glow for Diwali, the festival of lights.",
+            style = ProfileFrameStyle.EXALTED_FLAME,
+            diamondCost = 30,
+            primaryColor = Color(0xFFF59E0B),
+            secondaryColor = Color(0xFF7C2D12),
+            glowColor = Color(0xFFFEF3C7),
+            emblem = "🪔"
+        ),
+        ProfileFrameItem(
+            id = "frame_h_holi",
+            name = "Color Burst",
+            description = "Magenta and cyan powder burst for Holi.",
+            style = ProfileFrameStyle.CYBER_PRISM,
+            diamondCost = 28,
+            primaryColor = Color(0xFFD946EF),
+            secondaryColor = Color(0xFF0891B2),
+            glowColor = Color(0xFFFDE047),
+            emblem = "🎨"
+        ),
+        ProfileFrameItem(
+            id = "frame_h_bihu",
+            name = "Muga Silk Bihu",
+            description = "Muga gold and gamosa red for Bohag Bihu.",
+            style = ProfileFrameStyle.MEGA_AURUM,
+            diamondCost = 30,
+            primaryColor = Color(0xFFEAB308),
+            secondaryColor = Color(0xFF991B1B),
+            glowColor = Color(0xFFFEF9C3),
+            emblem = "🌾"
+        ),
+        ProfileFrameItem(
+            id = "frame_h_harvest",
+            name = "Harvest Moon",
+            description = "Autumn orange for the harvest season.",
+            style = ProfileFrameStyle.ROYAL_CROWN,
+            diamondCost = 24,
+            primaryColor = Color(0xFFEA580C),
+            secondaryColor = Color(0xFF431407),
+            glowColor = Color(0xFFFED7AA),
+            emblem = "🍂"
+        ),
+        ProfileFrameItem(
+            id = "frame_h_festive_master",
+            name = "Festive Grand Master",
+            description = "A rainbow-gold frame for people who love every holiday.",
+            style = ProfileFrameStyle.WORLD_SOVEREIGN,
+            achievementUnlockHint = "Earn the Festive Collector achievement",
+            primaryColor = Color(0xFFF43F5E),
+            secondaryColor = Color(0xFF14532D),
+            glowColor = Color(0xFFFDE68A),
+            emblem = "🎁"
         )
     )
 
@@ -346,6 +493,175 @@ object CosmeticCatalog {
             spineColor = Color(0xFF4C1D95),
             trimGold = Color(0xFFE9D5FF),
             ringColor = Color(0xFFF5F3FF)
+        ),
+        CardBinderDesign(
+            id = "binder_h_christmas",
+            name = "Evergreen Advent",
+            description = "Pine green leather with red ribbon for Christmas.",
+            style = BinderStyle.EMERALD_LEATHER,
+            diamondCost = 28,
+            coverPrimary = Color(0xFF166534),
+            coverSecondary = Color(0xFF052E16),
+            spineColor = Color(0xFF7F1D1D),
+            trimGold = Color(0xFFFDE68A),
+            ringColor = Color(0xFFFEE2E2),
+            emblem = "🎄"
+        ),
+        CardBinderDesign(
+            id = "binder_h_snow",
+            name = "Frosted Glass Folio",
+            description = "Pale ice-blue cover with silver snow trim.",
+            style = BinderStyle.STUDIO_FROST,
+            diamondCost = 26,
+            coverPrimary = Color(0xFFDBEAFE),
+            coverSecondary = Color(0xFF93C5FD),
+            spineColor = Color(0xFF60A5FA),
+            trimGold = Color(0xFFFFFFFF),
+            ringColor = Color(0xFFE0F2FE),
+            emblem = "❄️"
+        ),
+        CardBinderDesign(
+            id = "binder_h_newyear",
+            name = "Midnight Gala",
+            description = "Midnight blue with gold confetti trim for New Year.",
+            style = BinderStyle.AURUM_GOLD,
+            diamondCost = 30,
+            coverPrimary = Color(0xFF1E1B4B),
+            coverSecondary = Color(0xFF0B1020),
+            spineColor = Color(0xFF312E81),
+            trimGold = Color(0xFFFDE047),
+            ringColor = Color(0xFFFEF9C3),
+            emblem = "🎆"
+        ),
+        CardBinderDesign(
+            id = "binder_h_lunar",
+            name = "Red Envelope",
+            description = "Lucky red with gold lettering for Lunar New Year.",
+            style = BinderStyle.CRIMSON_VELVET,
+            diamondCost = 30,
+            coverPrimary = Color(0xFFB91C1C),
+            coverSecondary = Color(0xFF7F1D1D),
+            spineColor = Color(0xFF991B1B),
+            trimGold = Color(0xFFFACC15),
+            ringColor = Color(0xFFFEF08A),
+            emblem = "🧧"
+        ),
+        CardBinderDesign(
+            id = "binder_h_valentine",
+            name = "Rosewood Love Letters",
+            description = "Rose-pink velvet for Valentine's Day.",
+            style = BinderStyle.CRIMSON_VELVET,
+            diamondCost = 26,
+            coverPrimary = Color(0xFFEC4899),
+            coverSecondary = Color(0xFF9D174D),
+            spineColor = Color(0xFFBE185D),
+            trimGold = Color(0xFFFBCFE8),
+            ringColor = Color(0xFFFFE4E6),
+            emblem = "💌"
+        ),
+        CardBinderDesign(
+            id = "binder_h_halloween",
+            name = "Haunted Grimoire",
+            description = "Purple spellbook with pumpkin-orange trim.",
+            style = BinderStyle.VOID_PRISM,
+            diamondCost = 28,
+            coverPrimary = Color(0xFF4C1D95),
+            coverSecondary = Color(0xFF1C1033),
+            spineColor = Color(0xFFF97316),
+            trimGold = Color(0xFFFB923C),
+            ringColor = Color(0xFFFED7AA),
+            emblem = "🎃"
+        ),
+        CardBinderDesign(
+            id = "binder_h_easter",
+            name = "Pastel Garden",
+            description = "Soft lilac and mint cover for spring.",
+            style = BinderStyle.STUDIO_FROST,
+            diamondCost = 24,
+            coverPrimary = Color(0xFFF5D0FE),
+            coverSecondary = Color(0xFFA7F3D0),
+            spineColor = Color(0xFFC4B5FD),
+            trimGold = Color(0xFFFFFFFF),
+            ringColor = Color(0xFFFDF4FF),
+            emblem = "🐣"
+        ),
+        CardBinderDesign(
+            id = "binder_h_eid",
+            name = "Emerald Crescent",
+            description = "Deep emerald with a gold crescent for Eid.",
+            style = BinderStyle.EMERALD_LEATHER,
+            diamondCost = 28,
+            coverPrimary = Color(0xFF065F46),
+            coverSecondary = Color(0xFF022C22),
+            spineColor = Color(0xFF047857),
+            trimGold = Color(0xFFFDE68A),
+            ringColor = Color(0xFFD1FAE5),
+            emblem = "🌙"
+        ),
+        CardBinderDesign(
+            id = "binder_h_diwali",
+            name = "Festival of Lights",
+            description = "Amber and brass cover for Diwali.",
+            style = BinderStyle.AURUM_GOLD,
+            diamondCost = 30,
+            coverPrimary = Color(0xFFF59E0B),
+            coverSecondary = Color(0xFF9A3412),
+            spineColor = Color(0xFFB45309),
+            trimGold = Color(0xFFFEF3C7),
+            ringColor = Color(0xFFFFEDD5),
+            emblem = "🪔"
+        ),
+        CardBinderDesign(
+            id = "binder_h_holi",
+            name = "Rainbow Powder",
+            description = "Magenta and sky cover splashed for Holi.",
+            style = BinderStyle.VOID_PRISM,
+            diamondCost = 28,
+            coverPrimary = Color(0xFFD946EF),
+            coverSecondary = Color(0xFF0EA5E9),
+            spineColor = Color(0xFF7C3AED),
+            trimGold = Color(0xFFFDE047),
+            ringColor = Color(0xFFFAE8FF),
+            emblem = "🎨"
+        ),
+        CardBinderDesign(
+            id = "binder_h_bihu",
+            name = "Bihu Gamosa",
+            description = "Cream cover with a red gamosa border for Bohag Bihu.",
+            style = BinderStyle.AURUM_GOLD,
+            diamondCost = 30,
+            coverPrimary = Color(0xFFFEF3C7),
+            coverSecondary = Color(0xFFDC2626),
+            spineColor = Color(0xFF991B1B),
+            trimGold = Color(0xFFB45309),
+            ringColor = Color(0xFFFFFFFF),
+            emblem = "🌾"
+        ),
+        CardBinderDesign(
+            id = "binder_h_harvest",
+            name = "Autumn Ledger",
+            description = "Burnt orange leather for the harvest season.",
+            style = BinderStyle.AURUM_GOLD,
+            diamondCost = 24,
+            coverPrimary = Color(0xFFC2410C),
+            coverSecondary = Color(0xFF431407),
+            spineColor = Color(0xFF7C2D12),
+            trimGold = Color(0xFFFDBA74),
+            ringColor = Color(0xFFFFEDD5),
+            emblem = "🍂"
+        ),
+        CardBinderDesign(
+            id = "binder_h_almanac",
+            name = "Festival Almanac",
+            description = "A year-round festival binder with a gold calendar spine.",
+            style = BinderStyle.WORLD_ARCHIVE,
+            achievementUnlockHint = "Earn the Holiday Hoarder achievement",
+            coverPrimary = Color(0xFF7C2D12),
+            coverSecondary = Color(0xFF1C1917),
+            spineColor = Color(0xFFB45309),
+            trimGold = Color(0xFFFDE68A),
+            ringColor = Color(0xFFFFEDD5),
+            emblem = "🎊"
         )
     )
 

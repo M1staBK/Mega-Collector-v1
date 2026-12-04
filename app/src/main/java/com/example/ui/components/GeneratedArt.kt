@@ -77,14 +77,22 @@ object FullArtRoster {
  * works offline once the art is downloaded, and every later view just reads the saved file.
  */
 object GeneratedArtCache {
-    private const val OUT_W = 480
-    private const val OUT_H = 720
+    private const val OUT_W = 864
+    private const val OUT_H = 1296
     private val mutex = Mutex()
+    @Volatile private var oldFolderCleaned = false
+
+    /** The first version made smaller, softer pictures; drop them once so the sharper ones replace them. */
+    private fun cleanOldFolder(context: Context) {
+        if (oldFolderCleaned) return
+        oldFolderCleaned = true
+        runCatching { File(context.filesDir, "generated_art").deleteRecursively() }
+    }
 
     private fun fileFor(context: Context, url: String): File {
         val digest = MessageDigest.getInstance("SHA-1").digest(url.toByteArray())
         val name = digest.joinToString("") { "%02x".format(it) }
-        return File(File(context.filesDir, "generated_art"), "$name.jpg")
+        return File(File(context.filesDir, "generated_art_v2"), "$name.jpg")
     }
 
     fun existing(context: Context, url: String): File? =
@@ -92,6 +100,7 @@ object GeneratedArtCache {
 
     suspend fun ensure(context: Context, url: String): File? = withContext(Dispatchers.Default) {
         val app = context.applicationContext
+        cleanOldFolder(app)
         val file = fileFor(app, url)
         if (file.exists() && file.length() > 0L) return@withContext file
         mutex.withLock {
@@ -101,7 +110,7 @@ object GeneratedArtCache {
             file.parentFile?.mkdirs()
             val tmp = File(file.parentFile, file.name + ".tmp")
             val ok = runCatching {
-                tmp.outputStream().use { composed.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+                tmp.outputStream().use { composed.compress(Bitmap.CompressFormat.JPEG, 93, it) }
             }.getOrDefault(false)
             composed.recycle()
             if (ok && tmp.renameTo(file)) file else {
@@ -113,7 +122,7 @@ object GeneratedArtCache {
 
     private suspend fun loadSource(context: Context, url: String): Bitmap? {
         val request = ImageRequest.Builder(context)
-            .data(mlbbCompactCardDataUrl(url))
+            .data(com.example.data.remote.ImageCdn.resized(url, 1800, 92))
             .addHeader("User-Agent", "Mozilla/5.0 (Linux; Android 14) MegaCollector/3.0")
             .addHeader("Accept", "image/webp,image/png,image/jpeg,*/*")
             .size(Size.ORIGINAL)
@@ -131,6 +140,88 @@ object GeneratedArtCache {
         val s2 = Bitmap.createScaledBitmap(s1, max(1, w / (factor * 2)), max(1, h / (factor * 2)), true)
         val up1 = Bitmap.createScaledBitmap(s2, max(1, w / factor), max(1, h / factor), true)
         return Bitmap.createScaledBitmap(up1, w, h, true)
+    }
+
+
+    /** Resizes in steps: upscales by at most 1.5x per step, downscales by at most 2x per step. */
+    private fun scaleSmoothly(src: Bitmap, targetW: Int, targetH: Int): Bitmap {
+        var current = src
+        var guard = 0
+        while ((current.width != targetW || current.height != targetH) && guard < 8) {
+            guard++
+            val fw = targetW.toFloat() / current.width
+            val fh = targetH.toFloat() / current.height
+            val stepW = when {
+                fw > 1.5f -> (current.width * 1.5f).roundToInt()
+                fw < 0.5f -> (current.width * 0.5f).roundToInt().coerceAtLeast(1)
+                else -> targetW
+            }
+            val stepH = when {
+                fh > 1.5f -> (current.height * 1.5f).roundToInt()
+                fh < 0.5f -> (current.height * 0.5f).roundToInt().coerceAtLeast(1)
+                else -> targetH
+            }
+            current = Bitmap.createScaledBitmap(current, stepW, stepH, true)
+        }
+        return current
+    }
+
+    /** Unsharp mask: adds back the difference between the picture and a blurred copy, which crisps up edges. */
+    private fun unsharp(src: Bitmap, amount: Float): Bitmap {
+        val w = src.width
+        val h = src.height
+        val px = IntArray(w * h)
+        src.getPixels(px, 0, w, 0, 0, w, h)
+        val r = 2
+        val blurred = IntArray(px.size)
+        val tmp = IntArray(px.size)
+        // horizontal box blur
+        for (y in 0 until h) {
+            val row = y * w
+            var sr = 0; var sg = 0; var sb = 0
+            for (x in -r..r) {
+                val c = px[row + x.coerceIn(0, w - 1)]
+                sr += (c shr 16) and 255; sg += (c shr 8) and 255; sb += c and 255
+            }
+            for (x in 0 until w) {
+                val n = 2 * r + 1
+                tmp[row + x] = ((sr / n) shl 16) or ((sg / n) shl 8) or (sb / n)
+                val add = px[row + (x + r + 1).coerceIn(0, w - 1)]
+                val rem = px[row + (x - r).coerceIn(0, w - 1)]
+                sr += ((add shr 16) and 255) - ((rem shr 16) and 255)
+                sg += ((add shr 8) and 255) - ((rem shr 8) and 255)
+                sb += (add and 255) - (rem and 255)
+            }
+        }
+        // vertical box blur
+        for (x in 0 until w) {
+            var sr = 0; var sg = 0; var sb = 0
+            for (y in -r..r) {
+                val c = tmp[y.coerceIn(0, h - 1) * w + x]
+                sr += (c shr 16) and 255; sg += (c shr 8) and 255; sb += c and 255
+            }
+            for (y in 0 until h) {
+                val n = 2 * r + 1
+                blurred[y * w + x] = ((sr / n) shl 16) or ((sg / n) shl 8) or (sb / n)
+                val add = tmp[(y + r + 1).coerceIn(0, h - 1) * w + x]
+                val rem = tmp[(y - r).coerceIn(0, h - 1) * w + x]
+                sr += ((add shr 16) and 255) - ((rem shr 16) and 255)
+                sg += ((add shr 8) and 255) - ((rem shr 8) and 255)
+                sb += (add and 255) - (rem and 255)
+            }
+        }
+        for (i in px.indices) {
+            val c = px[i]
+            val b = blurred[i]
+            val a = (c ushr 24) and 255
+            val nr = (((c shr 16) and 255) + amount * (((c shr 16) and 255) - ((b shr 16) and 255))).roundToInt().coerceIn(0, 255)
+            val ng = (((c shr 8) and 255) + amount * (((c shr 8) and 255) - ((b shr 8) and 255))).roundToInt().coerceIn(0, 255)
+            val nb = ((c and 255) + amount * ((c and 255) - (b and 255))).roundToInt().coerceIn(0, 255)
+            px[i] = (a shl 24) or (nr shl 16) or (ng shl 8) or nb
+        }
+        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        out.setPixels(px, 0, w, 0, 0, w, h)
+        return out
     }
 
     private fun drawTile(canvas: Canvas, tile: Bitmap, left: Float, top: Float, flipVertically: Boolean) {
@@ -156,8 +247,9 @@ object GeneratedArtCache {
         val scale = sqrt(contain * cover)
         val fgW = (sw * scale).roundToInt().coerceAtLeast(1)
         val fgH = (sh * scale).roundToInt().coerceAtLeast(1)
-        val fg = Bitmap.createScaledBitmap(src, fgW, fgH, true)
-        val fgLeft = (w - fgW) / 2f
+        // Scale in steps of at most 1.5x (much cleaner than one big jump), then sharpen the hero art
+        val fg = unsharp(scaleSmoothly(src, fgW, fgH), amount = 0.7f)
+        val fgLeft = (w - fg.width) / 2f
         val fgTop = (h - fgH) * 0.42f
 
         // 1) base colour field from the whole picture, very soft and a little more saturated

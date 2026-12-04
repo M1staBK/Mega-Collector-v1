@@ -29,6 +29,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.Celebration
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Savings
+import androidx.compose.material.icons.filled.MilitaryTech
+import androidx.compose.material.icons.filled.Loyalty
+import androidx.compose.material.icons.filled.Park
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Build
@@ -762,7 +770,17 @@ fun AppIconPicker(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     var selected by remember { mutableStateOf(AppIconManager.current(context)) }
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        AppIconVariant.entries.chunked(3).forEach { row ->
+        listOf(
+            "CLASSIC" to AppIconVariant.entries.filter { !it.isHoliday },
+            "HOLIDAY" to AppIconVariant.entries.filter { it.isHoliday }
+        ).forEach { (groupTitle, group) ->
+            Text(
+                text = groupTitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = palette.muted,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+            group.chunked(3).forEach { row ->
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 row.forEach { variant ->
                     val isSelected = variant == selected
@@ -812,6 +830,7 @@ fun AppIconPicker(modifier: Modifier = Modifier) {
                 }
                 repeat(3 - row.size) { Spacer(modifier = Modifier.weight(1f)) }
             }
+        }
         }
     }
 }
@@ -978,6 +997,16 @@ fun BadgeIconVector(style: BadgeIconStyle): ImageVector = when (style) {
     BadgeIconStyle.STREAK_FLAME -> Icons.Default.LocalFireDepartment
     BadgeIconStyle.VAULT_CHEST -> Icons.Default.Inventory2
     BadgeIconStyle.COLLECTOR_TROPHY -> Icons.Default.EmojiEvents
+    BadgeIconStyle.FESTIVE_GIFT -> Icons.Default.Celebration
+    BadgeIconStyle.ROSTER_GROUP -> Icons.Default.Groups
+    BadgeIconStyle.STYLE_PALETTE -> Icons.Default.Palette
+    BadgeIconStyle.ROLE_SHIELD -> Icons.Default.Shield
+    BadgeIconStyle.CARD_STACK -> Icons.Default.Style
+    BadgeIconStyle.WORLD_GLOBE -> Icons.Default.Public
+    BadgeIconStyle.SAVINGS_COIN -> Icons.Default.Savings
+    BadgeIconStyle.MEDAL -> Icons.Default.MilitaryTech
+    BadgeIconStyle.LOYALTY_TAG -> Icons.Default.Loyalty
+    BadgeIconStyle.WINTER_TREE -> Icons.Default.Park
 }
 
 @Composable

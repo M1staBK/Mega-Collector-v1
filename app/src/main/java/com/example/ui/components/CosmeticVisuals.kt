@@ -324,6 +324,20 @@ fun FramedAvatar(
                 )
             }
         }
+
+        // Holiday sticker
+        frame.emblem?.let { sticker ->
+            Text(
+                text = sticker,
+                fontSize = (size.value * 0.26f).sp,
+                modifier = Modifier.align(Alignment.BottomEnd)
+            )
+            Text(
+                text = sticker,
+                fontSize = (size.value * 0.17f).sp,
+                modifier = Modifier.align(Alignment.TopStart)
+            )
+        }
     }
 }
 
@@ -409,16 +423,20 @@ fun BinderCoverPreview(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Icon(
-                            imageVector = if (binder.style == BinderStyle.OBSIDIAN_PACK_EDITION) {
-                                Icons.Default.Bolt
-                            } else {
-                                Icons.Default.AutoAwesome
-                            },
-                            contentDescription = null,
-                            tint = trim,
-                            modifier = Modifier.size(16.dp)
-                        )
+                        if (binder.emblem != null) {
+                            Text(text = binder.emblem, fontSize = 16.sp)
+                        } else {
+                            Icon(
+                                imageVector = if (binder.style == BinderStyle.OBSIDIAN_PACK_EDITION) {
+                                    Icons.Default.Bolt
+                                } else {
+                                    Icons.Default.AutoAwesome
+                                },
+                                contentDescription = null,
+                                tint = trim,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = "VAULT",

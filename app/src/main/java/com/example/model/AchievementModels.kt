@@ -15,7 +15,17 @@ enum class BadgeIconStyle {
     WHEEL_FORTUNE,
     STREAK_FLAME,
     VAULT_CHEST,
-    COLLECTOR_TROPHY
+    COLLECTOR_TROPHY,
+    FESTIVE_GIFT,
+    ROSTER_GROUP,
+    STYLE_PALETTE,
+    ROLE_SHIELD,
+    CARD_STACK,
+    WORLD_GLOBE,
+    SAVINGS_COIN,
+    MEDAL,
+    LOYALTY_TAG,
+    WINTER_TREE
 }
 
 data class AchievementBadgeDefinition(
@@ -229,7 +239,389 @@ object AchievementCatalog {
             rewardCoins = 150,
             rewardDiamonds = 5,
             rewardSummaryText = "+150 Coins • +5 Diamonds"
+        ),
+        AchievementBadgeDefinition(
+            id = "badge2_pack_10",
+            title = "Pack Apprentice",
+            description = "Open 10 Booster Packs",
+            targetCount = 10,
+            accentColor = Color(0xFF38BDF8),
+            iconStyle = BadgeIconStyle.STAR_PACK,
+            rewardCoins = 120,
+            rewardSummaryText = "+120 Coins"
+        ),
+        AchievementBadgeDefinition(
+            id = "badge2_pack_50",
+            title = "Pack Veteran",
+            description = "Open 50 Booster Packs",
+            targetCount = 50,
+            accentColor = Color(0xFF0EA5E9),
+            iconStyle = BadgeIconStyle.STAR_PACK,
+            rewardCoins = 400,
+            rewardDiamonds = 8,
+            rewardSummaryText = "+400 Coins • +8 Diamonds"
+        ),
+        AchievementBadgeDefinition(
+            id = "badge2_pack_100",
+            title = "Pack Legend",
+            description = "Open 100 Booster Packs",
+            targetCount = 100,
+            accentColor = Color(0xFF6366F1),
+            iconStyle = BadgeIconStyle.MEDAL,
+            rewardCoins = 800,
+            rewardDiamonds = 20,
+            rewardSummaryText = "+800 Coins • +20 Diamonds"
+        ),
+        AchievementBadgeDefinition(
+            id = "badge2_pack_250",
+            title = "Pack Overlord",
+            description = "Open 250 Booster Packs",
+            targetCount = 250,
+            accentColor = Color(0xFFA855F7),
+            iconStyle = BadgeIconStyle.MEDAL,
+            rewardCoins = 1500,
+            rewardDiamonds = 40,
+            rewardSummaryText = "+1500 Coins • +40 Diamonds"
+        ),
+        AchievementBadgeDefinition(
+            id = "badge2_vault_10",
+            title = "Pocket Collector",
+            description = "Collect 10 unique skins",
+            targetCount = 10,
+            accentColor = Color(0xFF22C55E),
+            iconStyle = BadgeIconStyle.VAULT_CHEST,
+            rewardCoins = 100,
+            rewardSummaryText = "+100 Coins"
+        ),
+        AchievementBadgeDefinition(
+            id = "badge2_vault_75",
+            title = "Vault Keeper",
+            description = "Collect 75 unique skins",
+            targetCount = 75,
+            accentColor = Color(0xFF14B8A6),
+            iconStyle = BadgeIconStyle.VAULT_CHEST,
+            rewardDiamonds = 12,
+            rewardSummaryText = "+12 Diamonds"
+        ),
+        AchievementBadgeDefinition(
+            id = "badge2_vault_100",
+            title = "Century Club",
+            description = "Collect 100 unique skins",
+            targetCount = 100,
+            accentColor = Color(0xFF0D9488),
+            iconStyle = BadgeIconStyle.DEX_CROWN,
+            rewardCoins = 300,
+            rewardDiamonds = 18,
+            rewardSummaryText = "+300 Coins • +18 Diamonds"
+        ),
+        AchievementBadgeDefinition(
+            id = "badge2_vault_250",
+            title = "Dex Titan",
+            description = "Collect 250 unique skins",
+            targetCount = 250,
+            accentColor = Color(0xFFF59E0B),
+            iconStyle = BadgeIconStyle.DEX_CROWN,
+            rewardDiamonds = 40,
+            rewardSummaryText = "+40 Diamonds"
+        ),
+        AchievementBadgeDefinition(
+            id = "badge2_vault_400",
+            title = "Dex Deity",
+            description = "Collect 400 unique skins",
+            targetCount = 400,
+            accentColor = Color(0xFFEAB308),
+            iconStyle = BadgeIconStyle.DEX_CROWN,
+            rewardDiamonds = 60,
+            rewardSummaryText = "+60 Diamonds"
+        ),
+        AchievementBadgeDefinition(
+            id = "badge2_roster_30",
+            title = "Roster Captain",
+            description = "Own skins from 30 different heroes",
+            targetCount = 30,
+            accentColor = Color(0xFF3B82F6),
+            iconStyle = BadgeIconStyle.ROSTER_GROUP,
+            rewardDiamonds = 12,
+            rewardSummaryText = "+12 Diamonds"
+        ),
+        AchievementBadgeDefinition(
+            id = "badge2_roster_60",
+            title = "Roster Commander",
+            description = "Own skins from 60 different heroes",
+            targetCount = 60,
+            accentColor = Color(0xFF2563EB),
+            iconStyle = BadgeIconStyle.ROSTER_GROUP,
+            rewardDiamonds = 25,
+            rewardSummaryText = "+25 Diamonds"
+        ),
+        AchievementBadgeDefinition(
+            id = "badge2_epic_10",
+            title = "Epic Hoarder",
+            description = "Own 10 Epic or higher cards",
+            targetCount = 10,
+            accentColor = Color(0xFFA855F7),
+            iconStyle = BadgeIconStyle.EPIC_GEM,
+            rewardDiamonds = 10,
+            rewardSummaryText = "+10 Diamonds"
+        ),
+        AchievementBadgeDefinition(
+            id = "badge2_epic_30",
+            title = "Epic Tycoon",
+            description = "Own 30 Epic or higher cards",
+            targetCount = 30,
+            accentColor = Color(0xFF9333EA),
+            iconStyle = BadgeIconStyle.EPIC_GEM,
+            rewardDiamonds = 20,
+            rewardSummaryText = "+20 Diamonds"
+        ),
+        AchievementBadgeDefinition(
+            id = "badge2_collector_3",
+            title = "Collector's Eye",
+            description = "Own 3 Collector or Legend cards",
+            targetCount = 3,
+            accentColor = Color(0xFFF97316),
+            iconStyle = BadgeIconStyle.MYTHIC_WINGS,
+            rewardDiamonds = 15,
+            rewardSummaryText = "+15 Diamonds"
+        ),
+        AchievementBadgeDefinition(
+            id = "badge2_legend_3",
+            title = "Legend Triple",
+            description = "Own 3 Legend cards",
+            targetCount = 3,
+            accentColor = Color(0xFFEF4444),
+            iconStyle = BadgeIconStyle.COLLECTOR_TROPHY,
+            rewardDiamonds = 30,
+            rewardSummaryText = "+30 Diamonds"
+        ),
+        AchievementBadgeDefinition(
+            id = "badge2_spectrum",
+            title = "Full Spectrum",
+            description = "Own at least one card of every rarity",
+            targetCount = 7,
+            accentColor = Color(0xFFEC4899),
+            iconStyle = BadgeIconStyle.LOYALTY_TAG,
+            rewardCoins = 300,
+            rewardDiamonds = 25,
+            rewardSummaryText = "+300 Coins • +25 Diamonds"
+        ),
+        AchievementBadgeDefinition(
+            id = "badge2_holo_5",
+            title = "Holo Hoarder",
+            description = "Own 5 Holographic cards",
+            targetCount = 5,
+            accentColor = Color(0xFF06B6D4),
+            iconStyle = BadgeIconStyle.MYTHIC_WINGS,
+            rewardDiamonds = 20,
+            rewardSummaryText = "+20 Diamonds"
+        ),
+        AchievementBadgeDefinition(
+            id = "badge2_misprint_3",
+            title = "Anomaly Hunter",
+            description = "Own 3 Misprint cards",
+            targetCount = 3,
+            accentColor = Color(0xFFF43F5E),
+            iconStyle = BadgeIconStyle.MISPRINT_SPARK,
+            rewardDiamonds = 40,
+            rewardSummaryText = "+40 Diamonds"
+        ),
+        AchievementBadgeDefinition(
+            id = "badge2_roles_6",
+            title = "Every Role",
+            description = "Own cards from all 6 roles",
+            targetCount = 6,
+            accentColor = Color(0xFF64748B),
+            iconStyle = BadgeIconStyle.ROLE_SHIELD,
+            rewardDiamonds = 15,
+            rewardSummaryText = "+15 Diamonds"
+        ),
+        AchievementBadgeDefinition(
+            id = "badge2_cards_100",
+            title = "Card Hoarder",
+            description = "Hold 100 cards in total",
+            targetCount = 100,
+            accentColor = Color(0xFF84CC16),
+            iconStyle = BadgeIconStyle.CARD_STACK,
+            rewardCoins = 300,
+            rewardSummaryText = "+300 Coins"
+        ),
+        AchievementBadgeDefinition(
+            id = "badge2_forge_50",
+            title = "Forge Titan",
+            description = "Recycle 50 cards in the Forge",
+            targetCount = 50,
+            accentColor = Color(0xFFF97316),
+            iconStyle = BadgeIconStyle.FORGE_ANVIL,
+            rewardCoins = 500,
+            rewardDiamonds = 8,
+            rewardSummaryText = "+500 Coins • +8 Diamonds"
+        ),
+        AchievementBadgeDefinition(
+            id = "badge2_forge_150",
+            title = "Forge God",
+            description = "Recycle 150 cards in the Forge",
+            targetCount = 150,
+            accentColor = Color(0xFFEA580C),
+            iconStyle = BadgeIconStyle.FORGE_ANVIL,
+            rewardDiamonds = 20,
+            rewardSummaryText = "+20 Diamonds"
+        ),
+        AchievementBadgeDefinition(
+            id = "badge2_trade_10",
+            title = "Market Mover",
+            description = "Complete 10 trades",
+            targetCount = 10,
+            accentColor = Color(0xFF10B981),
+            iconStyle = BadgeIconStyle.TRADE_HANDS,
+            rewardDiamonds = 15,
+            rewardSummaryText = "+15 Diamonds"
+        ),
+        AchievementBadgeDefinition(
+            id = "badge2_trade_25",
+            title = "Trade Tycoon",
+            description = "Complete 25 trades",
+            targetCount = 25,
+            accentColor = Color(0xFF059669),
+            iconStyle = BadgeIconStyle.TRADE_HANDS,
+            rewardDiamonds = 30,
+            rewardSummaryText = "+30 Diamonds"
+        ),
+        AchievementBadgeDefinition(
+            id = "badge2_quiz_10",
+            title = "Lore Keeper",
+            description = "Finish 10 quizzes",
+            targetCount = 10,
+            accentColor = Color(0xFF8B5CF6),
+            iconStyle = BadgeIconStyle.QUIZ_SCROLL,
+            rewardDiamonds = 10,
+            rewardSummaryText = "+10 Diamonds"
+        ),
+        AchievementBadgeDefinition(
+            id = "badge2_quiz_30",
+            title = "Lore Master",
+            description = "Finish 30 quizzes",
+            targetCount = 30,
+            accentColor = Color(0xFF7C3AED),
+            iconStyle = BadgeIconStyle.QUIZ_SCROLL,
+            rewardDiamonds = 25,
+            rewardSummaryText = "+25 Diamonds"
+        ),
+        AchievementBadgeDefinition(
+            id = "badge_lucky_wheel",
+            title = "Lucky Spinner",
+            description = "Spin the Prize Wheel 5 times",
+            targetCount = 5,
+            accentColor = Color(0xFFF59E0B),
+            iconStyle = BadgeIconStyle.WHEEL_FORTUNE,
+            rewardCoins = 100,
+            rewardSummaryText = "+100 Coins"
+        ),
+        AchievementBadgeDefinition(
+            id = "badge2_wheel_25",
+            title = "Wheel Whisperer",
+            description = "Spin the Prize Wheel 25 times",
+            targetCount = 25,
+            accentColor = Color(0xFFD97706),
+            iconStyle = BadgeIconStyle.WHEEL_FORTUNE,
+            rewardDiamonds = 10,
+            rewardSummaryText = "+10 Diamonds"
+        ),
+        AchievementBadgeDefinition(
+            id = "badge2_wheel_100",
+            title = "Fortune's Favorite",
+            description = "Spin the Prize Wheel 100 times",
+            targetCount = 100,
+            accentColor = Color(0xFFB45309),
+            iconStyle = BadgeIconStyle.WHEEL_FORTUNE,
+            rewardDiamonds = 30,
+            rewardSummaryText = "+30 Diamonds"
+        ),
+        AchievementBadgeDefinition(
+            id = "badge2_streak_7",
+            title = "Weekly Warrior",
+            description = "Reach a 7-day login streak",
+            targetCount = 7,
+            accentColor = Color(0xFFF97316),
+            iconStyle = BadgeIconStyle.STREAK_FLAME,
+            rewardCoins = 300,
+            rewardDiamonds = 8,
+            rewardSummaryText = "+300 Coins • +8 Diamonds"
+        ),
+        AchievementBadgeDefinition(
+            id = "badge2_streak_14",
+            title = "Fortnight Fan",
+            description = "Reach a 14-day login streak",
+            targetCount = 14,
+            accentColor = Color(0xFFEA580C),
+            iconStyle = BadgeIconStyle.STREAK_FLAME,
+            rewardDiamonds = 15,
+            rewardSummaryText = "+15 Diamonds"
+        ),
+        AchievementBadgeDefinition(
+            id = "badge2_streak_30",
+            title = "Monthly Master",
+            description = "Reach a 30-day login streak",
+            targetCount = 30,
+            accentColor = Color(0xFFDC2626),
+            iconStyle = BadgeIconStyle.STREAK_FLAME,
+            rewardDiamonds = 40,
+            rewardThemeId = "BIHU_MUGA",
+            rewardSummaryText = "+40 Diamonds • Bihu Muga theme"
+        ),
+        AchievementBadgeDefinition(
+            id = "badge2_stylist_5",
+            title = "Stylist",
+            description = "Own 5 profile frames",
+            targetCount = 5,
+            accentColor = Color(0xFFEC4899),
+            iconStyle = BadgeIconStyle.STYLE_PALETTE,
+            rewardDiamonds = 8,
+            rewardSummaryText = "+8 Diamonds"
+        ),
+        AchievementBadgeDefinition(
+            id = "badge2_stylist_10",
+            title = "Fashion Icon",
+            description = "Own 10 profile frames",
+            targetCount = 10,
+            accentColor = Color(0xFFDB2777),
+            iconStyle = BadgeIconStyle.STYLE_PALETTE,
+            rewardDiamonds = 20,
+            rewardSummaryText = "+20 Diamonds"
+        ),
+        AchievementBadgeDefinition(
+            id = "badge2_binders_4",
+            title = "Bookworm",
+            description = "Own 4 binder designs",
+            targetCount = 4,
+            accentColor = Color(0xFF0EA5E9),
+            iconStyle = BadgeIconStyle.WORLD_GLOBE,
+            rewardDiamonds = 8,
+            rewardSummaryText = "+8 Diamonds"
+        ),
+        AchievementBadgeDefinition(
+            id = "badge2_festive_3",
+            title = "Festive Collector",
+            description = "Own 3 holiday frames or binders",
+            targetCount = 3,
+            accentColor = Color(0xFFF43F5E),
+            iconStyle = BadgeIconStyle.FESTIVE_GIFT,
+            rewardCoins = 200,
+            rewardDiamonds = 10,
+            rewardFrameId = "frame_h_festive_master",
+            rewardSummaryText = "+200 Coins • +10 Diamonds • Festive Grand Master frame"
+        ),
+        AchievementBadgeDefinition(
+            id = "badge2_festive_10",
+            title = "Holiday Hoarder",
+            description = "Own 10 holiday frames or binders",
+            targetCount = 10,
+            accentColor = Color(0xFFF59E0B),
+            iconStyle = BadgeIconStyle.WINTER_TREE,
+            rewardDiamonds = 30,
+            rewardBinderId = "binder_h_almanac",
+            rewardSummaryText = "+30 Diamonds • Festival Almanac binder"
         )
+
     )
 
     fun byId(id: String): AchievementBadgeDefinition? = ALL.firstOrNull { it.id == id }
@@ -245,6 +637,18 @@ object AchievementCatalog {
         val holoCount = ownedCards.count { it.isHolographicEdition }
         val legendCount = ownedCards.count { it.rarity == SkinRarity.LEGEND }
         val misprintCount = ownedCards.count { it.isMisprint }
+        val totalCards = ownedCards.size
+        val rarityVariety = ownedCards.map { it.rarity }.distinct().size
+        val knownRoles = setOf("tank", "fighter", "assassin", "mage", "marksman", "support")
+        val roleVariety = ownedCards
+            .flatMap { card -> card.role.lowercase().split('/', ',', '&', ' ').map { it.trim() } }
+            .filter { it in knownRoles }
+            .distinct()
+            .size
+        val framesOwned = wallet.unlockedFrameIds.size
+        val bindersOwned = wallet.unlockedBinderIds.size
+        val holidayCosmetics = wallet.unlockedFrameIds.count { it.startsWith("frame_h_") } +
+            wallet.unlockedBinderIds.count { it.startsWith("binder_h_") }
 
         return ALL.map { def ->
             val progress = when (def.id) {
@@ -260,7 +664,25 @@ object AchievementCatalog {
                 "badge_bazaar_broker" -> maxOf(wallet.totalTradesCompleted, wallet.communityTradesDone)
                 "badge_trivia_ace" -> wallet.totalQuizzesCompleted
                 "badge_lucky_wheel" -> wallet.totalWheelSpins
-                "badge_streak_3" -> wallet.dailyStreakCount
+                "badge_streak_3", "badge2_streak_7", "badge2_streak_14", "badge2_streak_30" -> wallet.dailyStreakCount
+                "badge2_pack_10", "badge2_pack_50", "badge2_pack_100", "badge2_pack_250" -> wallet.totalPacksOpened
+                "badge2_vault_10", "badge2_vault_75", "badge2_vault_100", "badge2_vault_250", "badge2_vault_400" -> uniqueSkins
+                "badge2_roster_30", "badge2_roster_60" -> uniqueHeroes
+                "badge2_epic_10", "badge2_epic_30" -> epicPlusCount
+                "badge2_collector_3" -> mythicCount
+                "badge2_legend_3" -> legendCount
+                "badge2_spectrum" -> rarityVariety
+                "badge2_holo_5" -> holoCount
+                "badge2_misprint_3" -> misprintCount
+                "badge2_roles_6" -> roleVariety
+                "badge2_cards_100" -> totalCards
+                "badge2_forge_50", "badge2_forge_150" -> wallet.totalCardsRecycledLifetime
+                "badge2_trade_10", "badge2_trade_25" -> maxOf(wallet.totalTradesCompleted, wallet.communityTradesDone)
+                "badge2_quiz_10", "badge2_quiz_30" -> wallet.totalQuizzesCompleted
+                "badge2_wheel_25", "badge2_wheel_100" -> wallet.totalWheelSpins
+                "badge2_stylist_5", "badge2_stylist_10" -> framesOwned
+                "badge2_binders_4" -> bindersOwned
+                "badge2_festive_3", "badge2_festive_10" -> holidayCosmetics
                 else -> 0
             }
             val unlocked = progress >= def.targetCount

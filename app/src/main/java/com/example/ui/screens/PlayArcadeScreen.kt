@@ -74,6 +74,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -368,6 +369,21 @@ internal data class WheelSlice(
     val weight: Int
 )
 
+/** Slice colour from the ACTIVE theme: diamonds use the sky accent, packs the crimson, coins the accent family. */
+private fun wheelSliceColor(slice: WheelSlice, index: Int, palette: com.example.ui.theme.CollectorPalette): Color {
+    val base = when {
+        slice.freePacks > 0 -> palette.crimson
+        slice.diamonds > 0 -> palette.skyAccent
+        index % 2 == 0 -> palette.accentPrimary
+        else -> palette.buttonPrimary
+    }
+    // keep white slice text readable on any theme
+    var color = base
+    if (color.luminance() > 0.30f) color = androidx.compose.ui.graphics.lerp(color, Color.Black, 0.48f)
+    if (index % 3 == 1) color = androidx.compose.ui.graphics.lerp(color, Color.White, 0.08f)
+    return color
+}
+
 internal val COLLECTOR_WHEEL_SLICES = listOf(
     WheelSlice("15 🪙", "+15 Coins", coins = 15, diamonds = 0, freePacks = 0, sliceColor = Color(0xFF334155), weight = 22),
     WheelSlice("1 💎", "+1 Diamond", coins = 0, diamonds = 1, freePacks = 0, sliceColor = Color(0xFF0EA5E9), weight = 18),
@@ -471,7 +487,7 @@ private fun HourlyPrizeWheelSection(
                     Text(
                         text = "Collector Prize Wheel",
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
-                        color = InkSlate
+                        color = palette.ink
                     )
                 }
                 HourlyChargeBadge(status = status, accent = palette.accentPrimary)
@@ -481,7 +497,7 @@ private fun HourlyPrizeWheelSection(
             Text(
                 text = lastPrizeText,
                 style = MaterialTheme.typography.bodyMedium,
-                color = SlateMuted,
+                color = palette.muted,
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -502,11 +518,16 @@ private fun HourlyPrizeWheelSection(
                     ),
                 contentAlignment = Alignment.Center
             ) {
+                val sliceColors = remember(palette) {
+                    COLLECTOR_WHEEL_SLICES.mapIndexed { idx, slice -> wheelSliceColor(slice, idx, palette) }
+                }
                 PrizeWheelCanvas(
                     slices = COLLECTOR_WHEEL_SLICES,
+                    sliceColors = sliceColors,
+                    pegColor = palette.goldBright,
                     rotationDegrees = rotationAnim.value,
                     textMeasurer = textMeasurer,
-                    rimColor = StudioGold,
+                    rimColor = palette.gold,
                     hubColor = palette.cardSurface,
                     modifier = Modifier
                         .size(214.dp)
@@ -514,7 +535,8 @@ private fun HourlyPrizeWheelSection(
                 )
 
                 // Top stationary triangle pointer
-                val pointerGold = StudioGoldBright
+                val pointerGold = palette.goldBright
+                val pointerOutline = palette.abyss
                 Canvas(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
@@ -528,7 +550,7 @@ private fun HourlyPrizeWheelSection(
                         close()
                     }
                     drawPath(pointer, color = pointerGold)
-                    drawPath(pointer, color = Color(0xFF0F172A), style = Stroke(width = 3f))
+                    drawPath(pointer, color = pointerOutline, style = Stroke(width = 3f))
                 }
             }
 
@@ -540,8 +562,8 @@ private fun HourlyPrizeWheelSection(
                 colors = ButtonDefaults.buttonColors(
                     containerColor = palette.buttonPrimary,
                     contentColor = Color.White,
-                    disabledContainerColor = SkyFrost,
-                    disabledContentColor = SlateMuted
+                    disabledContainerColor = palette.frostSurface,
+                    disabledContentColor = palette.muted
                 ),
                 shape = RoundedCornerShape(999.dp),
                 modifier = Modifier
@@ -569,13 +591,15 @@ private fun HourlyPrizeWheelSection(
 @Composable
 private fun PrizeWheelCanvas(
     slices: List<WheelSlice>,
+    sliceColors: List<Color>,
+    pegColor: Color,
     rotationDegrees: Float,
     textMeasurer: TextMeasurer,
     rimColor: Color,
     hubColor: Color,
     modifier: Modifier = Modifier
 ) {
-    val pegGold = StudioGoldBright
+    val pegGold = pegColor
     Canvas(modifier = modifier) {
         val count = slices.size
         val sweep = 360f / count.toFloat()
@@ -586,7 +610,7 @@ private fun PrizeWheelCanvas(
             slices.forEachIndexed { idx, slice ->
                 val startAngle = idx * sweep
                 drawArc(
-                    color = slice.sliceColor,
+                    color = sliceColors.getOrElse(idx) { slice.sliceColor },
                     startAngle = startAngle,
                     sweepAngle = sweep,
                     useCenter = true,
@@ -660,7 +684,7 @@ private fun HourlyChargeBadge(
         "${status.charges}/3 • +1 in ${formatCountdownMs(status.msUntilNextCharge)}"
     }
     Surface(
-        color = SkyFrost,
+        color = CollectorTheme.colors.frostSurface,
         shape = RoundedCornerShape(999.dp),
         border = BorderStroke(1.dp, accent.copy(alpha = 0.45f))
     ) {

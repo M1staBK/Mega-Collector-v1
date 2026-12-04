@@ -320,6 +320,12 @@ fun HolographicCardView(
                     ),
                 verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 7.dp)
             ) {
+                RarityRibbon(
+                    card = card,
+                    compact = compact,
+                    narrowMiniCard = narrowMiniCard,
+                    modifier = Modifier.padding(top = 0.dp)
+                )
                 VoiceQuotePlaque(
                     voiceQuote = voiceQuote,
                     heroName = card.heroName,
