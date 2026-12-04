@@ -98,7 +98,9 @@ fun HolographicCardView(
     val density = LocalDensity.current.density
     // STANDARD: smaller framed art on an auto-filled background. FULL_ART: edge to edge (some Epic / Luckybox
     // skins). POP_OUT: Collector and Legend, the hero breaks out of the frame in 3D.
-    val cardStyle = remember(card.rarity, card.heroName, card.skinName) { cardStyleFor(card) }
+    val rosterVersion = FullArtRoster.version
+    val cardStyle = remember(card.rarity, card.heroName, card.skinName, rosterVersion) { cardStyleFor(card) }
+    val generatedArt = rememberGeneratedArt(card.imageUrl, enabled = cardStyle != CardStyle.STANDARD)
     val isFullArtLegend = cardStyle != CardStyle.STANDARD
     val popPad = if (cardStyle == CardStyle.POP_OUT) (if (compact) 6.dp else 10.dp) else 0.dp
 
@@ -233,6 +235,7 @@ fun HolographicCardView(
                     description = "${card.heroName} ${card.skinName} 3D full art ${card.rarity.displayName} skin",
                     colorFilter = imageColorFilter,
                     compact = compact,
+                    generatedArt = generatedArt,
                     frameBrush = borderBrush,
                     offsetX = (-roll * 0.55f).roundToInt(),
                     offsetY = (pitch * 0.55f).roundToInt()
@@ -252,7 +255,7 @@ fun HolographicCardView(
                         val request = rememberMlbbImageRequest(card.imageUrl, compact = compact)
                         val fallbackPainter = painterResource(id = R.drawable.bg_mlbb_card_art)
                         AsyncImage(
-                            model = request,
+                            model = generatedArt ?: request,
                             contentDescription = "${card.heroName} ${card.skinName} full art ${card.rarity.displayName} skin",
                             contentScale = ContentScale.Crop,
                             placeholder = fallbackPainter,
@@ -618,14 +621,11 @@ fun HolographicCardView(
 
 private enum class CardStyle { STANDARD, FULL_ART, POP_OUT }
 
-/** Collector and Legend pop out of the frame; roughly one in three Epic / Luckybox skins is a full art. */
-private fun cardStyleFor(card: OwnedCard): CardStyle {
-    val tier = card.rarity.tierRank
-    return when {
-        tier >= 6 -> CardStyle.POP_OUT
-        tier in 4..5 && Math.floorMod((card.heroName + "|" + card.skinName).hashCode(), 3) == 0 -> CardStyle.FULL_ART
-        else -> CardStyle.STANDARD
-    }
+/** Only skins on the full-art roster (100 at most) get a full art. Collector and Legend ones pop out of the frame. */
+private fun cardStyleFor(card: OwnedCard): CardStyle = when {
+    !FullArtRoster.contains(card.heroName, card.skinName) -> CardStyle.STANDARD
+    card.rarity.tierRank >= 6 -> CardStyle.POP_OUT
+    else -> CardStyle.FULL_ART
 }
 
 /**
@@ -771,6 +771,7 @@ private fun PopOutArt(
     description: String,
     colorFilter: ColorFilter?,
     compact: Boolean,
+    generatedArt: java.io.File?,
     frameBrush: Brush,
     offsetX: Int,
     offsetY: Int,
@@ -778,7 +779,7 @@ private fun PopOutArt(
 ) {
     val inset = if (compact) 8.dp else 12.dp
     val bleedSide = if (compact) 4.dp else 7.dp
-    val bleedTop = if (compact) 8.dp else 14.dp
+    val bleedTop = if (compact) 6.dp else 10.dp
     val corner = if (compact) 10.dp else 14.dp
     val frameWidth = if (compact) 1.8.dp else 2.6.dp
     val maxShiftPx = with(LocalDensity.current) { (bleedSide - 1.dp).toPx() }
@@ -795,7 +796,7 @@ private fun PopOutArt(
                 val request = rememberMlbbImageRequest(imageUrl, compact = compact)
                 val fallbackPainter = painterResource(id = R.drawable.bg_mlbb_card_art)
                 AsyncImage(
-                    model = request,
+                    model = generatedArt ?: request,
                     contentDescription = description,
                     contentScale = ContentScale.Crop,
                     placeholder = fallbackPainter,
@@ -813,9 +814,9 @@ private fun PopOutArt(
         modifier = modifier
             .fillMaxSize()
             .padding(
-                start = inset - bleedSide,
-                end = inset - bleedSide,
-                top = inset - bleedTop,
+                start = (inset - bleedSide).coerceAtLeast(0.dp),
+                end = (inset - bleedSide).coerceAtLeast(0.dp),
+                top = (inset - bleedTop).coerceAtLeast(0.dp),
                 bottom = inset
             )
     ) {
@@ -861,6 +862,7 @@ private fun PopOutArt(
                     val cy = size.height * 0.30f
                     val rx = size.width * 0.40f
                     val ry = size.height * 0.40f
+                    if (rx < 1f || ry < 1f) return@drawWithContent
                     withTransform({ scale(1f, ry / rx, Offset(cx, cy)) }) {
                         drawRect(
                             brush = Brush.radialGradient(

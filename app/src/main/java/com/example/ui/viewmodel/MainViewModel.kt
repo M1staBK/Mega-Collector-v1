@@ -50,6 +50,9 @@ import com.example.ui.components.mlbbCompactCardDataUrl
 import com.example.ui.components.mlbbCompactSquareDataUrl
 import com.example.ui.components.buildMlbbSquareImageRequest
 import com.example.ui.theme.ThemeAccentOption
+import com.example.ui.components.FullArtRoster
+import com.example.ui.components.GeneratedArtCache
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -319,6 +322,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     init {
         viewModelScope.launch {
             runStartupPreload()
+        }
+        // Keep the full-art roster (100 skins at most) in step with the catalog, then build each full art's
+        // filled background once in the background. They are saved in the app's own storage and reused.
+        viewModelScope.launch(Dispatchers.Default) {
+            repository.catalogFlow.collectLatest { catalog ->
+                FullArtRoster.rebuild(catalog)
+                if (!isRobolectricEnv()) {
+                    delay(5_000L)
+                    FullArtRoster.imageUrls().forEach { url ->
+                        GeneratedArtCache.ensure(getApplication<Application>(), url)
+                        delay(150L)
+                    }
+                }
+            }
         }
     }
 
