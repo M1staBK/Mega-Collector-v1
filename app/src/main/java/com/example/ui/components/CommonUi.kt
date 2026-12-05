@@ -811,6 +811,16 @@ fun AppIconPicker(modifier: Modifier = Modifier) {
                                     shape = RoundedCornerShape(18.dp)
                                 )
                         ) {
+                            variant.backgroundRes?.let { backRes ->
+                                Image(
+                                    painter = painterResource(id = backRes),
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .graphicsLayer { scaleX = 1.5f; scaleY = 1.5f }
+                                )
+                            }
                             Image(
                                 painter = painterResource(id = variant.foregroundRes),
                                 contentDescription = "${variant.label} app icon",

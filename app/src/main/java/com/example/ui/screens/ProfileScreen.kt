@@ -127,6 +127,7 @@ fun ProfileScreen(
     onSyncCatalog: () -> Unit,
     onTogglePinnedBadge: (AchievementBadgeUi) -> Unit,
     onClaimAchievementReward: (AchievementBadgeUi) -> Unit = {},
+    onClaimAllAchievementRewards: () -> Unit = {},
     onEquipFrame: (ProfileFrameItem) -> Unit = {},
     onEquipBinder: (CardBinderDesign) -> Unit = {},
     onOpenSettings: () -> Unit = {},
@@ -759,33 +760,8 @@ fun ProfileScreen(
                         }
                     }
 
-                    // 4-Column Icon-Only Medallion Grid
-                    uiState.achievements.chunked(4).forEach { rowBadges ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            rowBadges.forEach { badge ->
-                                val isInspected = inspectedBadgeId == badge.definition.id
-                                AchievementIconMedallion(
-                                    badge = badge,
-                                    isInspected = isInspected,
-                                    onHoverEnter = { inspectedBadgeId = badge.definition.id },
-                                    onHoverExit = { /* keep last inspected open or let tap toggle */ },
-                                    onClick = {
-                                        onButtonClickSfx()
-                                        inspectedBadgeId = if (isInspected) null else badge.definition.id
-                                    },
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                            repeat(4 - rowBadges.size) {
-                                Spacer(modifier = Modifier.weight(1f))
-                            }
-                        }
-                    }
-
-                    // Tooltip / Inspector Card revealed on Tap or Hover
+                    // Inspector card: opens right under the row of the tapped badge, so claiming never needs scrolling
+                    val inspector: @Composable () -> Unit = {
                     AnimatedVisibility(visible = inspectedBadge != null) {
                         inspectedBadge?.let { badge ->
                             val def = badge.definition
@@ -893,12 +869,15 @@ fun ProfileScreen(
                                         }
                                     }
 
-                                    if (badge.canClaim) {
+                                    if (badge.isUnlocked && def.hasReward) {
                                         Button(
                                             onClick = { onClaimAchievementReward(badge) },
+                                            enabled = badge.canClaim,
                                             colors = ButtonDefaults.buttonColors(
                                                 containerColor = palette.gold,
-                                                contentColor = palette.goldButtonContent
+                                                contentColor = palette.goldButtonContent,
+                                                disabledContainerColor = palette.frostSurface,
+                                                disabledContentColor = palette.muted
                                             ),
                                             shape = RoundedCornerShape(10.dp),
                                             modifier = Modifier
@@ -907,13 +886,13 @@ fun ProfileScreen(
                                                 .testTag("claim_achievement_reward_button")
                                         ) {
                                             Icon(
-                                                imageVector = Icons.Default.CardGiftcard,
+                                                imageVector = if (badge.canClaim) Icons.Default.CardGiftcard else Icons.Default.CheckCircle,
                                                 contentDescription = null,
                                                 modifier = Modifier.size(17.dp)
                                             )
                                             Spacer(modifier = Modifier.width(6.dp))
                                             Text(
-                                                text = "Claim Reward",
+                                                text = if (badge.canClaim) "Claim Reward" else "Reward Claimed",
                                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold)
                                             )
                                         }
@@ -948,6 +927,70 @@ fun ProfileScreen(
                             }
                         }
                     }
+                    }
+
+                    // Claim all: always shown (greyed out when empty) so the layout never jumps
+                    val claimableCount = uiState.achievements.count { it.canClaim }
+                    Button(
+                        onClick = {
+                            onButtonClickSfx()
+                            onClaimAllAchievementRewards()
+                        },
+                        enabled = claimableCount > 0,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = palette.gold,
+                            contentColor = palette.goldButtonContent,
+                            disabledContainerColor = palette.frostSurface,
+                            disabledContentColor = palette.muted
+                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(46.dp)
+                            .testTag("claim_all_achievements_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CardGiftcard,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (claimableCount > 0) "Claim all ($claimableCount)" else "Nothing to claim yet",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold)
+                        )
+                    }
+
+                    // 4-Column Icon-Only Medallion Grid
+                    uiState.achievements.chunked(4).forEach { rowBadges ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            rowBadges.forEach { badge ->
+                                val isInspected = inspectedBadgeId == badge.definition.id
+                                AchievementIconMedallion(
+                                    badge = badge,
+                                    isInspected = isInspected,
+                                    onHoverEnter = { inspectedBadgeId = badge.definition.id },
+                                    onHoverExit = { /* keep last inspected open or let tap toggle */ },
+                                    onClick = {
+                                        onButtonClickSfx()
+                                        inspectedBadgeId = if (isInspected) null else badge.definition.id
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            repeat(4 - rowBadges.size) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
+                        if (rowBadges.any { it.definition.id == inspectedBadgeId }) {
+                            inspector()
+                        }
+                    }
+
+
                 }
             }
         }

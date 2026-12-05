@@ -594,6 +594,7 @@ fun MegaCollectorApp(
                                         },
                                         onTogglePinnedBadge = viewModel::togglePinnedBadge,
                                         onClaimAchievementReward = viewModel::claimAchievementReward,
+                                        onClaimAllAchievementRewards = viewModel::claimAllAchievementRewards,
                                         onEquipFrame = viewModel::purchaseOrEquipFrame,
                                         onEquipBinder = viewModel::purchaseOrEquipBinder,
                                         onOpenSettings = {},

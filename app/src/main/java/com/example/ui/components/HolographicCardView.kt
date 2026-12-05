@@ -651,8 +651,9 @@ private fun AutoFillBackdrop(
             val request = remember(imageUrl) {
                 coil.request.ImageRequest.Builder(context.applicationContext)
                     .data(mlbbCompactSquareDataUrl(imageUrl))
-                    .size(40, 40)
+                    .size(64, 64)
                     .precision(coil.size.Precision.INEXACT)
+                    .transformations(SmoothBlurTransformation())
                     .crossfade(true)
                     .build()
             }
@@ -660,7 +661,7 @@ private fun AutoFillBackdrop(
                 model = request,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                filterQuality = androidx.compose.ui.graphics.FilterQuality.Low,
+                filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
                 colorFilter = colorFilter,
                 modifier = Modifier
                     .fillMaxSize()

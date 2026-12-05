@@ -51,7 +51,7 @@ class CharacterSmartCropTransformation(
     private val preferWhole: Boolean = true
 ) : Transformation {
 
-    override val cacheKey: String = "char_smart_crop_v2_${aspect}_${outWidthPx}_${allowBlurFit}_${preferWhole}_$imageKey"
+    override val cacheKey: String = "char_smart_crop_v3_${aspect}_${outWidthPx}_${allowBlurFit}_${preferWhole}_$imageKey"
 
     override suspend fun transform(input: Bitmap, size: Size): Bitmap {
         if (input.width <= 8 || input.height <= 8) return input
@@ -90,14 +90,11 @@ class CharacterSmartCropTransformation(
             return out
         }
 
-        // Soft blurred backdrop made from the plain crop window.
-        val tiny = Bitmap.createBitmap(max(outW / 14, 2), max(outH / 14, 2), Bitmap.Config.ARGB_8888)
-        Canvas(tiny).drawBitmap(src, winRect, Rect(0, 0, tiny.width, tiny.height), paint)
-        val mid = Bitmap.createScaledBitmap(tiny, tiny.width * 4, tiny.height * 4, true)
-        canvas.drawBitmap(mid, null, outRect, paint)
+        // Soft, smooth blurred backdrop made from the plain crop window.
+        val backdrop = SoftBlur.backdrop(src, winRect, outW, outH)
+        canvas.drawBitmap(backdrop, 0f, 0f, null)
         canvas.drawColor(0x59000000)
-        if (mid !== tiny) mid.recycle()
-        tiny.recycle()
+        backdrop.recycle()
 
         // Whole hero, scaled to fit the frame, with feathered edges where it meets the backdrop.
         val fitRect = Rect(plan.fitL, plan.fitT, plan.fitL + plan.fitW, plan.fitT + plan.fitH)

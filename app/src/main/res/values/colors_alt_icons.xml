@@ -1,20 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_alt_obsidian_bg">#FF150A26</color>
-    <color name="ic_alt_ruby_bg">#FF26090F</color>
-    <color name="ic_alt_emerald_bg">#FF07210F</color>
-    <color name="ic_alt_ocean_bg">#FF07192A</color>
-    <color name="ic_alt_frost_bg">#FF0B1624</color>
-    <color name="ic_alt_mono_bg">#FF101010</color>
-    <color name="ic_alt_christmas_bg">#FF1F0B0B</color>
-    <color name="ic_alt_newyear_bg">#FF0B1020</color>
-    <color name="ic_alt_lunar_bg">#FF2A0A0A</color>
-    <color name="ic_alt_valentine_bg">#FF2A0A1C</color>
-    <color name="ic_alt_halloween_bg">#FF1A0E05</color>
-    <color name="ic_alt_easter_bg">#FF241A33</color>
-    <color name="ic_alt_eid_bg">#FF07210F</color>
-    <color name="ic_alt_diwali_bg">#FF24100A</color>
-    <color name="ic_alt_holi_bg">#FF14142A</color>
-    <color name="ic_alt_bihu_bg">#FF241A05</color>
-    <color name="ic_alt_harvest_bg">#FF1F0D08</color>
 </resources>

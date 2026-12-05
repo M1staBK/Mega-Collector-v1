@@ -86,13 +86,14 @@ object GeneratedArtCache {
     private fun cleanOldFolder(context: Context) {
         if (oldFolderCleaned) return
         oldFolderCleaned = true
-        runCatching { File(context.filesDir, "generated_art").deleteRecursively() }
+        runCatching { File(context.filesDir, "generated_art").deleteRecursively()
+            File(context.filesDir, "generated_art_v2").deleteRecursively() }
     }
 
     private fun fileFor(context: Context, url: String): File {
         val digest = MessageDigest.getInstance("SHA-1").digest(url.toByteArray())
         val name = digest.joinToString("") { "%02x".format(it) }
-        return File(File(context.filesDir, "generated_art_v2"), "$name.jpg")
+        return File(File(context.filesDir, "generated_art_v3"), "$name.jpg")
     }
 
     fun existing(context: Context, url: String): File? =
@@ -133,15 +134,7 @@ object GeneratedArtCache {
         return ((result as? SuccessResult)?.drawable as? BitmapDrawable)?.bitmap
     }
 
-    private fun softBlur(b: Bitmap, factor: Int): Bitmap {
-        val w = b.width
-        val h = b.height
-        val s1 = Bitmap.createScaledBitmap(b, max(1, w / factor), max(1, h / factor), true)
-        val s2 = Bitmap.createScaledBitmap(s1, max(1, w / (factor * 2)), max(1, h / (factor * 2)), true)
-        val up1 = Bitmap.createScaledBitmap(s2, max(1, w / factor), max(1, h / factor), true)
-        return Bitmap.createScaledBitmap(up1, w, h, true)
-    }
-
+    private fun softBlur(b: Bitmap, factor: Int): Bitmap = SoftBlur.blurScaled(b, shrink = factor * 2, radius = 2)
 
     /** Resizes in steps: upscales by at most 1.5x per step, downscales by at most 2x per step. */
     private fun scaleSmoothly(src: Bitmap, targetW: Int, targetH: Int): Bitmap {

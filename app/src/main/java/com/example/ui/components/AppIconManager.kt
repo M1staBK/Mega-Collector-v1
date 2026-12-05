@@ -13,25 +13,26 @@ enum class AppIconVariant(
     val aliasClassName: String,
     val foregroundRes: Int,
     val backgroundColor: Color,
+    val backgroundRes: Int? = null,
     val isHoliday: Boolean = false
 ) {
     OBSIDIAN("obsidian", "Obsidian", "com.example.AppIconObsidian", R.drawable.ic_alt_obsidian_fg, Color(0xFF150A26)),
-    RUBY("ruby", "Ruby", "com.example.AppIconRuby", R.drawable.ic_alt_ruby_fg, Color(0xFF26090F)),
-    EMERALD("emerald", "Emerald", "com.example.AppIconEmerald", R.drawable.ic_alt_emerald_fg, Color(0xFF07210F)),
-    OCEAN("ocean", "Ocean", "com.example.AppIconOcean", R.drawable.ic_alt_ocean_fg, Color(0xFF07192A)),
-    FROST("frost", "Frost", "com.example.AppIconFrost", R.drawable.ic_alt_frost_fg, Color(0xFF0B1624)),
-    MONO("mono", "Mono", "com.example.AppIconMono", R.drawable.ic_alt_mono_fg, Color(0xFF101010)),
-    CHRISTMAS("christmas", "Christmas", "com.example.AppIconChristmas", R.drawable.ic_alt_christmas_fg, Color(0xFF1F0B0B), true),
-    NEWYEAR("newyear", "New Year", "com.example.AppIconNewYear", R.drawable.ic_alt_newyear_fg, Color(0xFF0B1020), true),
-    LUNAR("lunar", "Lunar New Year", "com.example.AppIconLunar", R.drawable.ic_alt_lunar_fg, Color(0xFF2A0A0A), true),
-    VALENTINE("valentine", "Valentine", "com.example.AppIconValentine", R.drawable.ic_alt_valentine_fg, Color(0xFF2A0A1C), true),
-    HALLOWEEN("halloween", "Halloween", "com.example.AppIconHalloween", R.drawable.ic_alt_halloween_fg, Color(0xFF1A0E05), true),
-    EASTER("easter", "Easter", "com.example.AppIconEaster", R.drawable.ic_alt_easter_fg, Color(0xFF241A33), true),
-    EID("eid", "Eid", "com.example.AppIconEid", R.drawable.ic_alt_eid_fg, Color(0xFF07210F), true),
-    DIWALI("diwali", "Diwali", "com.example.AppIconDiwali", R.drawable.ic_alt_diwali_fg, Color(0xFF24100A), true),
-    HOLI("holi", "Holi", "com.example.AppIconHoli", R.drawable.ic_alt_holi_fg, Color(0xFF14142A), true),
-    BIHU("bihu", "Bihu", "com.example.AppIconBihu", R.drawable.ic_alt_bihu_fg, Color(0xFF241A05), true),
-    HARVEST("harvest", "Harvest", "com.example.AppIconHarvest", R.drawable.ic_alt_harvest_fg, Color(0xFF1F0D08), true);
+    RUBY("ruby", "Ruby", "com.example.AppIconRuby", R.drawable.ic_alt_ruby_fg, Color(0xFF26090F), R.drawable.ic_alt_ruby_back),
+    EMERALD("emerald", "Emerald", "com.example.AppIconEmerald", R.drawable.ic_alt_emerald_fg, Color(0xFF07210F), R.drawable.ic_alt_emerald_back),
+    OCEAN("ocean", "Ocean", "com.example.AppIconOcean", R.drawable.ic_alt_ocean_fg, Color(0xFF07192A), R.drawable.ic_alt_ocean_back),
+    FROST("frost", "Frost", "com.example.AppIconFrost", R.drawable.ic_alt_frost_fg, Color(0xFF0B1624), R.drawable.ic_alt_frost_back),
+    MONO("mono", "Mono", "com.example.AppIconMono", R.drawable.ic_alt_mono_fg, Color(0xFF101010), R.drawable.ic_alt_mono_back),
+    CHRISTMAS("christmas", "Christmas", "com.example.AppIconChristmas", R.drawable.ic_alt_christmas_fg, Color(0xFF1F0B0B), R.drawable.ic_alt_christmas_back, true),
+    NEWYEAR("newyear", "New Year", "com.example.AppIconNewYear", R.drawable.ic_alt_newyear_fg, Color(0xFF0B1020), R.drawable.ic_alt_newyear_back, true),
+    LUNAR("lunar", "Lunar New Year", "com.example.AppIconLunar", R.drawable.ic_alt_lunar_fg, Color(0xFF2A0A0A), R.drawable.ic_alt_lunar_back, true),
+    VALENTINE("valentine", "Valentine", "com.example.AppIconValentine", R.drawable.ic_alt_valentine_fg, Color(0xFF2A0A1C), R.drawable.ic_alt_valentine_back, true),
+    HALLOWEEN("halloween", "Halloween", "com.example.AppIconHalloween", R.drawable.ic_alt_halloween_fg, Color(0xFF1A0E05), R.drawable.ic_alt_halloween_back, true),
+    EASTER("easter", "Easter", "com.example.AppIconEaster", R.drawable.ic_alt_easter_fg, Color(0xFF241A33), R.drawable.ic_alt_easter_back, true),
+    EID("eid", "Eid", "com.example.AppIconEid", R.drawable.ic_alt_eid_fg, Color(0xFF07210F), R.drawable.ic_alt_eid_back, true),
+    DIWALI("diwali", "Diwali", "com.example.AppIconDiwali", R.drawable.ic_alt_diwali_fg, Color(0xFF24100A), R.drawable.ic_alt_diwali_back, true),
+    HOLI("holi", "Holi", "com.example.AppIconHoli", R.drawable.ic_alt_holi_fg, Color(0xFF14142A), R.drawable.ic_alt_holi_back, true),
+    BIHU("bihu", "Bihu", "com.example.AppIconBihu", R.drawable.ic_alt_bihu_fg, Color(0xFF241A05), R.drawable.ic_alt_bihu_back, true),
+    HARVEST("harvest", "Harvest", "com.example.AppIconHarvest", R.drawable.ic_alt_harvest_fg, Color(0xFF1F0D08), R.drawable.ic_alt_harvest_back, true);
 
     companion object {
         val DEFAULT = OBSIDIAN

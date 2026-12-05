@@ -1118,6 +1118,41 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Claims every finished achievement one after the other (so rewards never overwrite each other). */
+    fun claimAllAchievementRewards() {
+        soundEngine.playClick()
+        viewModelScope.launch {
+            val claimable = uiState.value.achievements.filter { it.canClaim }
+            if (claimable.isEmpty()) {
+                _snackbarMessage.value = "Nothing to claim yet."
+                return@launch
+            }
+            var claimed = 0
+            var coins = 0
+            var diamonds = 0
+            var extras = 0
+            claimable.forEach { badge ->
+                repository.claimAchievementReward(badge).onSuccess { def ->
+                    claimed++
+                    coins += def.rewardCoins
+                    diamonds += def.rewardDiamonds
+                    if (def.rewardFrameId != null || def.rewardBinderId != null || def.rewardThemeId != null) extras++
+                }
+            }
+            if (claimed > 0) {
+                soundEngine.playRewardChime()
+                syncCloudProfileNow()
+                val parts = mutableListOf<String>()
+                if (coins > 0) parts.add("+$coins coins")
+                if (diamonds > 0) parts.add("+$diamonds diamonds")
+                if (extras > 0) parts.add("$extras new cosmetic${if (extras > 1) "s" else ""}")
+                _snackbarMessage.value = "Claimed $claimed rewards: ${parts.joinToString(", ")}"
+            } else {
+                _snackbarMessage.value = "Cannot claim rewards yet."
+            }
+        }
+    }
+
     fun purchaseOrEquipFrame(frame: ProfileFrameItem) {
         soundEngine.playClick()
         val wallet = uiState.value.wallet
