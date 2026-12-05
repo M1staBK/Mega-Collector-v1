@@ -206,6 +206,56 @@ fun buildMlbbSquareImageRequest(
     return builder.build()
 }
 
+/** Shape of the art window on regular cards: wide, like the landscape skin art, so it is not cropped to a square. */
+const val WIDE_CARD_ART_ASPECT = 1.45f
+
+/**
+ * Art for the wide window on a card. Landscape art fills it (cropped gently around the hero). Portrait art is shown
+ * whole, centred over a soft blurred copy of itself on both sides.
+ */
+fun buildMlbbWideImageRequest(
+    context: Context,
+    url: String,
+    crossfadeMs: Int = 100,
+    compact: Boolean = true
+): ImageRequest {
+    val targetPx = if (compact) 380 else 680
+    val heightPx = (targetPx / WIDE_CARD_ART_ASPECT).toInt()
+    val builder = ImageRequest.Builder(context.applicationContext)
+        .data(ImageCdn.resized(url, (targetPx * 3) / 2))
+        .addHeader("User-Agent", "Mozilla/5.0 (Linux; Android 14) MegaCollector/3.0")
+        .addHeader("Accept", "image/webp,image/png,image/jpeg,*/*")
+        .size(targetPx, heightPx)
+        .precision(Precision.INEXACT)
+        .allowHardware(false)
+        .transformations(
+            CharacterSmartCropTransformation(
+                imageKey = url,
+                aspect = WIDE_CARD_ART_ASPECT,
+                outWidthPx = targetPx,
+                allowBlurFit = true,
+                wholeThreshold = 1.5f
+            )
+        )
+        .diskCachePolicy(CachePolicy.ENABLED)
+        .memoryCachePolicy(CachePolicy.ENABLED)
+    if (crossfadeMs > 0) builder.crossfade(crossfadeMs) else builder.crossfade(false)
+    return builder.build()
+}
+
+@Composable
+fun rememberMlbbWideImageRequest(
+    url: String,
+    crossfadeMs: Int = -1,
+    compact: Boolean = true
+): ImageRequest {
+    val context = LocalContext.current
+    val resolvedCrossfade = if (crossfadeMs >= 0) crossfadeMs else if (compact) 0 else 90
+    return remember(url, context, resolvedCrossfade, compact) {
+        buildMlbbWideImageRequest(context, url, crossfadeMs = resolvedCrossfade, compact = compact)
+    }
+}
+
 /** Address of the small square copy used by binder slots and hero icons (same size as buildMlbbSquareImageRequest). */
 fun mlbbCompactSquareDataUrl(url: String): String = ImageCdn.resized(url, (380 * 3) / 2)
 

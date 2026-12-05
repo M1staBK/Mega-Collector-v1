@@ -186,7 +186,7 @@ fun HolographicCardView(
     }
 
     val cardShape = RoundedCornerShape(if (compact) 14.dp else 18.dp)
-    val framePad = if (compact) 8.dp else 12.dp
+    val framePad = if (compact) 5.dp else 7.dp
     val artCorner = RoundedCornerShape(if (compact) 9.dp else 12.dp)
 
     BoxWithConstraints(
@@ -382,11 +382,11 @@ fun HolographicCardView(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(start = framePad, top = framePad, end = framePad)
-                        .aspectRatio(if (compact) 1.14f else 1.1f)
+                        .aspectRatio(WIDE_CARD_ART_ASPECT)
                         .clip(artCorner)
                         .background(Color(0xFF0E1019))
                         .border(
-                            width = if (compact) 1.4.dp else 2.dp,
+                            width = if (compact) 1.dp else 1.4.dp,
                             brush = borderBrush,
                             shape = artCorner
                         )
@@ -402,7 +402,7 @@ fun HolographicCardView(
                             }
                     ) {
                         if (card.imageUrl.isNotBlank()) {
-                            val request = rememberMlbbSquareImageRequest(card.imageUrl, compact = compact)
+                            val request = rememberMlbbWideImageRequest(card.imageUrl, compact = compact)
                             val fallbackPainter = painterResource(id = R.drawable.bg_mlbb_card_art)
                             AsyncImage(
                                 model = request,

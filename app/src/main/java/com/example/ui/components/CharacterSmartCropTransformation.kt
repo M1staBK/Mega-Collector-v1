@@ -48,10 +48,11 @@ class CharacterSmartCropTransformation(
     private val aspect: Float = CARD_ASPECT,
     private val outWidthPx: Int = 420,
     private val allowBlurFit: Boolean = true,
-    private val preferWhole: Boolean = true
+    private val preferWhole: Boolean = true,
+    private val wholeThreshold: Float = 1.18f
 ) : Transformation {
 
-    override val cacheKey: String = "char_smart_crop_v3_${aspect}_${outWidthPx}_${allowBlurFit}_${preferWhole}_$imageKey"
+    override val cacheKey: String = "char_smart_crop_v4_${aspect}_${outWidthPx}_${allowBlurFit}_${preferWhole}_${wholeThreshold}_$imageKey"
 
     override suspend fun transform(input: Bitmap, size: Size): Bitmap {
         if (input.width <= 8 || input.height <= 8) return input
@@ -65,7 +66,7 @@ class CharacterSmartCropTransformation(
         small.getPixels(px, 0, GRID, 0, 0, GRID, GRID)
         if (small !== src) small.recycle()
 
-        val plan = planCrop(src.width, src.height, aspect, detectSubject(px), allowBlurFit, preferWhole)
+        val plan = planCrop(src.width, src.height, aspect, detectSubject(px), allowBlurFit, preferWhole, wholeThreshold)
         val fullImage = !plan.fit && plan.winW >= src.width - 1 && plan.winH >= src.height - 1
         if (fullImage) {
             if (src !== input && !src.isRecycled) src.recycle()
@@ -93,7 +94,7 @@ class CharacterSmartCropTransformation(
         // Soft, smooth blurred backdrop made from the plain crop window.
         val backdrop = SoftBlur.backdrop(src, winRect, outW, outH)
         canvas.drawBitmap(backdrop, 0f, 0f, null)
-        canvas.drawColor(0x59000000)
+        canvas.drawColor(0x1F000000)
         backdrop.recycle()
 
         // Whole hero, scaled to fit the frame, with feathered edges where it meets the backdrop.
@@ -246,7 +247,8 @@ class CharacterSmartCropTransformation(
             aspect: Float,
             s: SubjectBox,
             allowFit: Boolean,
-            preferWhole: Boolean = false
+            preferWhole: Boolean = false,
+            wholeThreshold: Float = 1.18f
         ): SmartCropPlan {
             val full = SmartCropPlan(0, 0, width, height, false)
             if (width <= 0 || height <= 0) return full
@@ -255,7 +257,7 @@ class CharacterSmartCropTransformation(
 
             // Never zoom into the art: when the picture is clearly a different shape than the frame,
             // show the WHOLE picture over a soft blurred backdrop instead of cropping to the face.
-            if (preferWhole && allowFit && max(srcAspect / aspect, aspect / srcAspect) > 1.18f) {
+            if (preferWhole && allowFit && max(srcAspect / aspect, aspect / srcAspect) > wholeThreshold) {
                 return SmartCropPlan(0, 0, width, height, true, 0, 0, width, height)
             }
 

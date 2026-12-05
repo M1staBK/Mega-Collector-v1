@@ -28,6 +28,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -347,7 +350,8 @@ fun FramedAvatar(
 @Composable
 fun BinderCoverPreview(
     binder: CardBinderDesign,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    previewCards: List<com.example.model.OwnedCard> = emptyList()
 ) {
     val palette = CollectorTheme.colors
     val primary = if (binder.id == CosmeticCatalog.DEFAULT_BINDER_ID) palette.buttonPrimary else binder.coverPrimary
@@ -361,6 +365,26 @@ fun BinderCoverPreview(
             .background(Brush.linearGradient(listOf(primary, secondary)))
             .border(1.6.dp, trim.copy(alpha = 0.90f), RoundedCornerShape(14.dp))
     ) {
+        // A fan of small cards sitting in the folio, so the preview shows what the binder will hold
+        if (previewCards.isNotEmpty()) {
+            val fan = previewCards.take(3)
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(start = 14.dp)
+            ) {
+                fan.forEachIndexed { i, card ->
+                    val mid = (fan.size - 1) / 2f
+                    MiniCardPreview(
+                        card = card,
+                        modifier = Modifier
+                            .size(width = 30.dp, height = 45.dp)
+                            .offset(x = ((i - mid) * 13f).dp, y = (kotlin.math.abs(i - mid) * 3f).dp)
+                            .graphicsLayer { rotationZ = (i - mid) * 11f }
+                    )
+                }
+            }
+        }
         // Left stitched binder spine + 3 metallic rings
         Row(modifier = Modifier.fillMaxSize()) {
             Box(
@@ -505,6 +529,53 @@ fun VaultBinderBannerFrame(
             Box(modifier = Modifier.weight(1f)) {
                 content()
             }
+        }
+    }
+}
+
+/** Light, static miniature of a card (no animation) used in shop previews. */
+@Composable
+fun MiniCardPreview(card: com.example.model.OwnedCard, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(5.dp)
+    val rarity = card.rarity
+    Box(
+        modifier = modifier
+            .shadow(3.dp, shape)
+            .clip(shape)
+            .background(Brush.verticalGradient(listOf(Color(0xFF2B2738), Color(0xFF14151E))))
+            .border(
+                1.dp,
+                Brush.linearGradient(listOf(rarity.primaryColor, rarity.secondaryColor)),
+                shape
+            )
+    ) {
+        Column(modifier = Modifier.fillMaxSize().padding(2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            val request = rememberMlbbWideImageRequest(card.imageUrl, compact = true)
+            coil.compose.AsyncImage(
+                model = request,
+                contentDescription = card.skinName,
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(WIDE_CARD_ART_ASPECT)
+                    .clip(RoundedCornerShape(3.dp))
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(0.8f)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Brush.horizontalGradient(listOf(rarity.primaryColor, rarity.secondaryColor)))
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(0.6f)
+                    .height(3.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color.White.copy(alpha = 0.55f))
+            )
         }
     }
 }

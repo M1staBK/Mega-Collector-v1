@@ -696,69 +696,15 @@ private fun BinderSlot(
     }
 }
 
-/** Static, lightweight card: the art, a brass frame, a small rarity gem and the names. No animation. */
+/** The real card in miniature: same frame, rarity ribbon, foil and full-art styles as everywhere else in the app. */
 @Composable
 private fun BinderCardFace(card: OwnedCard, frame: Color, modifier: Modifier) {
-    val context = LocalContext.current
-    val request = remember(card.imageUrl) {
-        buildMlbbCardImageRequest(context, card.imageUrl, crossfadeMs = 0, compact = true)
-    }
-    val shape = RoundedCornerShape(9.dp)
-    Box(
-        modifier = modifier
-            .clip(shape)
-            .background(Color(0xFF111827))
-            .border(2.dp, frame.copy(alpha = 0.9f), shape)
-    ) {
-        AsyncImage(
-            model = request,
-            contentDescription = card.skinName,
-            contentScale = ContentScale.Crop,
+    Box(modifier = modifier.clip(RoundedCornerShape(9.dp))) {
+        HolographicCardView(
+            card = card,
+            compact = true,
             modifier = Modifier.fillMaxSize()
         )
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .fillMaxWidth()
-                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.80f))))
-                .padding(horizontal = 8.dp, vertical = 7.dp)
-        ) {
-            Text(
-                text = card.heroName,
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                color = Color.White,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = card.skinName,
-                style = MaterialTheme.typography.labelSmall,
-                color = Color.White.copy(alpha = 0.75f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(6.dp)
-                .size(9.dp)
-                .clip(CircleShape)
-                .background(card.rarity.primaryColor)
-                .border(1.dp, Color.White.copy(alpha = 0.8f), CircleShape)
-        )
-        if (card.isMisprint) {
-            Text(
-                text = "1/1",
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
-                color = Color.White,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(5.dp)
-                    .background(Color(0xFFF43F5E), RoundedCornerShape(5.dp))
-                    .padding(horizontal = 4.dp, vertical = 1.dp)
-            )
-        }
     }
 }
 

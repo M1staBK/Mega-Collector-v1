@@ -864,9 +864,13 @@ private fun CosmeticsShopSection(
                             .padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        val sampleCards = remember(uiState.ownedCards) {
+                            uiState.ownedCards.sortedByDescending { it.rarity.tierRank }.distinctBy { it.catalogId }.take(3)
+                        }
                         BinderCoverPreview(
                             binder = binder,
-                            modifier = Modifier.size(width = 76.dp, height = 98.dp)
+                            modifier = Modifier.size(width = 84.dp, height = 108.dp),
+                            previewCards = sampleCards
                         )
                         Spacer(modifier = Modifier.width(14.dp))
                         Column(
