@@ -79,6 +79,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.StrokeCap
@@ -763,84 +764,162 @@ fun ThemeAccentGrid(modifier: Modifier = Modifier) {
     }
 }
 
-/** Discord-style app icon chooser: tap an icon and the home-screen icon changes. */
+/** One app icon as it looks on a launcher: background picture, the M on top, rounded corners. */
+@Composable
+private fun AppIconPreview(variant: AppIconVariant, size: Dp, modifier: Modifier = Modifier) {
+    val palette = CollectorTheme.colors
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(RoundedCornerShape(size * 0.28f))
+            .background(variant.backgroundColor)
+            .border(1.dp, palette.border, RoundedCornerShape(size * 0.28f))
+    ) {
+        variant.backgroundRes?.let { backRes ->
+            Image(
+                painter = painterResource(id = backRes),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { scaleX = 1.5f; scaleY = 1.5f }
+            )
+        }
+        Image(
+            painter = painterResource(id = variant.foregroundRes),
+            contentDescription = "${variant.label} app icon",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { scaleX = 1.5f; scaleY = 1.5f }
+        )
+    }
+}
+
+@Composable
+private fun AppIconRow(
+    variant: AppIconVariant,
+    selected: Boolean,
+    onClick: () -> Unit,
+    showDivider: Boolean
+) {
+    val palette = CollectorTheme.colors
+    Column {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(horizontal = 12.dp, vertical = 10.dp)
+                .testTag("app_icon_${variant.id}")
+        ) {
+            AppIconPreview(variant = variant, size = 52.dp)
+            Spacer(modifier = Modifier.width(14.dp))
+            Text(
+                text = variant.label,
+                style = MaterialTheme.typography.bodyLarge,
+                color = palette.ink,
+                modifier = Modifier.weight(1f)
+            )
+            androidx.compose.material3.RadioButton(
+                selected = selected,
+                onClick = null,
+                colors = androidx.compose.material3.RadioButtonDefaults.colors(
+                    selectedColor = palette.accentPrimary,
+                    unselectedColor = palette.muted
+                )
+            )
+        }
+        if (showDivider) {
+            androidx.compose.material3.HorizontalDivider(color = palette.border.copy(alpha = 0.6f))
+        }
+    }
+}
+
+/** Discord-style app icon list: tap a row and the home-screen icon changes. */
 @Composable
 fun AppIconPicker(modifier: Modifier = Modifier) {
     val palette = CollectorTheme.colors
     val context = LocalContext.current
     var selected by remember { mutableStateOf(AppIconManager.current(context)) }
+    val choose: (AppIconVariant) -> Unit = { variant ->
+        if (variant != selected && AppIconManager.apply(context, variant)) {
+            selected = variant
+            android.widget.Toast
+                .makeText(context, "${variant.label} icon set. Your launcher may take a moment to refresh.", android.widget.Toast.LENGTH_SHORT)
+                .show()
+        }
+    }
+    val featured = remember { AppIconManager.featuredHoliday() }
+
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // Featured seasonal icon
+        Text(text = "COMING UP", style = MaterialTheme.typography.labelSmall, color = palette.muted)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(palette.accentPrimary.copy(alpha = 0.30f), palette.frostSurface)
+                    )
+                )
+                .border(1.dp, palette.accentPrimary.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
+                .clickable { choose(featured.first) }
+                .padding(12.dp)
+                .testTag("app_icon_featured")
+        ) {
+            AppIconPreview(variant = featured.first, size = 56.dp)
+            Spacer(modifier = Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = featured.first.label,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = palette.ink
+                )
+                Text(
+                    text = if (featured.second == 0) "Today!" else "${featured.second} days to go",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = palette.muted
+                )
+            }
+            androidx.compose.material3.RadioButton(
+                selected = selected == featured.first,
+                onClick = null,
+                colors = androidx.compose.material3.RadioButtonDefaults.colors(
+                    selectedColor = palette.accentPrimary,
+                    unselectedColor = palette.muted
+                )
+            )
+        }
+
         listOf(
-            "CLASSIC" to AppIconVariant.entries.filter { !it.isHoliday },
-            "HOLIDAY" to AppIconVariant.entries.filter { it.isHoliday }
-        ).forEach { (groupTitle, group) ->
+            "OFFICIAL" to AppIconVariant.entries.filter { !it.isHoliday },
+            "HOLIDAYS" to AppIconVariant.entries.filter { it.isHoliday }
+        ).forEach { (title, group) ->
             Text(
-                text = groupTitle,
+                text = title,
                 style = MaterialTheme.typography.labelSmall,
                 color = palette.muted,
-                modifier = Modifier.padding(top = 4.dp)
+                modifier = Modifier.padding(top = 6.dp)
             )
-            group.chunked(3).forEach { row ->
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                row.forEach { variant ->
-                    val isSelected = variant == selected
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(16.dp))
-                            .clickable {
-                                if (variant != selected && AppIconManager.apply(context, variant)) {
-                                    selected = variant
-                                    android.widget.Toast
-                                        .makeText(context, "${variant.label} icon set. Your launcher may take a moment to refresh.", android.widget.Toast.LENGTH_SHORT)
-                                        .show()
-                                }
-                            }
-                            .padding(vertical = 6.dp)
-                            .testTag("app_icon_${variant.id}")
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(64.dp)
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(variant.backgroundColor)
-                                .border(
-                                    width = if (isSelected) 2.5.dp else 1.dp,
-                                    color = if (isSelected) palette.accentPrimary else palette.border,
-                                    shape = RoundedCornerShape(18.dp)
-                                )
-                        ) {
-                            variant.backgroundRes?.let { backRes ->
-                                Image(
-                                    painter = painterResource(id = backRes),
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .graphicsLayer { scaleX = 1.5f; scaleY = 1.5f }
-                                )
-                            }
-                            Image(
-                                painter = painterResource(id = variant.foregroundRes),
-                                contentDescription = "${variant.label} app icon",
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .graphicsLayer { scaleX = 1.5f; scaleY = 1.5f }
-                            )
-                        }
-                        Text(
-                            text = variant.label,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (isSelected) palette.accentPrimary else palette.muted,
-                            modifier = Modifier.padding(top = 4.dp)
-                        )
-                    }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(palette.frostSurface)
+                    .border(1.dp, palette.border, RoundedCornerShape(16.dp))
+            ) {
+                group.forEachIndexed { index, variant ->
+                    AppIconRow(
+                        variant = variant,
+                        selected = variant == selected,
+                        onClick = { choose(variant) },
+                        showDivider = index < group.lastIndex
+                    )
                 }
-                repeat(3 - row.size) { Spacer(modifier = Modifier.weight(1f)) }
             }
-        }
         }
     }
 }
