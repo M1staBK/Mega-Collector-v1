@@ -196,6 +196,51 @@ fun PackOpeningScreen(
     onInspectCard: (Long) -> Unit,
     onClose: () -> Unit
 ) {
+    // Card backs in this screen fill their white field with the colour of the pack being opened
+    val packBackColor = themeForPack(session.wrapperTheme, session.currentPackIndex).baseColor
+    androidx.compose.runtime.CompositionLocalProvider(
+        com.example.ui.components.LocalPackBackColor provides packBackColor
+    ) {
+        PackOpeningScreenContent(
+        session = session,
+        onOpenSettings = onOpenSettings,
+        onPlasticCrinkle = onPlasticCrinkle,
+        onPackTear = onPackTear,
+        onTearRipStart = onTearRipStart,
+        onTearRipSpeed = onTearRipSpeed,
+        onTearRipStop = onTearRipStop,
+        onCardFlipSound = onCardFlipSound,
+        onPackRipped = onPackRipped,
+        onRevealCard = onRevealCard,
+        onAdvanceFromReveal = onAdvanceFromReveal,
+        onShowSummaryGrid = onShowSummaryGrid,
+        onRevealCurrentPack = onRevealCurrentPack,
+        onFocusRevealedCard = onFocusRevealedCard,
+        onInspectCard = onInspectCard,
+        onClose = onClose
+        )
+    }
+}
+
+@Composable
+private fun PackOpeningScreenContent(
+    session: PackOpeningSession,
+    onOpenSettings: () -> Unit,
+    onPlasticCrinkle: () -> Unit,
+    onPackTear: () -> Unit,
+    onTearRipStart: () -> Unit = {},
+    onTearRipSpeed: (Float) -> Unit = {},
+    onTearRipStop: () -> Unit = {},
+    onCardFlipSound: (SkinRarity, Boolean) -> Unit,
+    onPackRipped: () -> Unit,
+    onRevealCard: (Int) -> Unit,
+    onAdvanceFromReveal: () -> Unit,
+    onShowSummaryGrid: () -> Unit,
+    onRevealCurrentPack: () -> Unit = {},
+    onFocusRevealedCard: (Int) -> Unit,
+    onInspectCard: (Long) -> Unit,
+    onClose: () -> Unit
+) {
     val palette = CollectorTheme.colors
     val performHaptic = rememberSafeHapticPerformer()
     val scope = rememberCoroutineScope()
@@ -1599,6 +1644,7 @@ private fun PackTearStage(
                                 rarityHint = SkinRarity.COMMON,
                                 isMisprint = false,
                                 showTeaserLabel = false,
+                                packColor = satinTheme.baseColor,
                                 modifier = Modifier
                                     .align(Alignment.TopCenter)
                                     // narrower than the pouch, so the edges don't show past its sides

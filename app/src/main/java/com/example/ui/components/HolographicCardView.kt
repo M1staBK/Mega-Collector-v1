@@ -118,6 +118,9 @@ fun HolographicCardView(
         val edgeW = faceHalf * 2f + thickness * kotlin.math.abs(s)
         val nearZ = if (showBack) -thickness.value / 2f else thickness.value / 2f
         val shiftPx = nearZ * s * density
+        // Almost no perspective, so the edge strip has exactly the same height as the faces at every angle
+        val cameraPx = cardW.value * density * 30f
+        val cornerPx = 18f * density
         val stock = androidx.compose.ui.graphics.lerp(Color(0xFFF1EAD8), card.rarity.primaryColor, 0.16f)
         val shade = androidx.compose.ui.graphics.lerp(stock, Color.Black, 0.30f)
 
@@ -126,7 +129,19 @@ fun HolographicCardView(
             modifier = Modifier
                 .align(Alignment.Center)
                 .size(width = edgeW, height = cardH)
-                .clip(RoundedCornerShape(minOf(16.dp, edgeW / 2f)))
+                .clip(
+                    androidx.compose.foundation.shape.GenericShape { size, _ ->
+                        // same corner height as the card faces; only the width of the corners shrinks with the strip
+                        val rx = minOf(cornerPx, size.width / 2f)
+                        val ry = minOf(cornerPx, size.height / 2f)
+                        addRoundRect(
+                            androidx.compose.ui.geometry.RoundRect(
+                                0f, 0f, size.width, size.height,
+                                androidx.compose.ui.geometry.CornerRadius(rx, ry)
+                            )
+                        )
+                    }
+                )
                 .drawBehind {
                     drawRect(
                         brush = Brush.horizontalGradient(listOf(shade, stock, stock, shade))
@@ -149,7 +164,7 @@ fun HolographicCardView(
                 .align(Alignment.Center)
                 .graphicsLayer {
                     rotationY = angle
-                    cameraDistance = 16f * density
+                    cameraDistance = cameraPx
                     translationX = shiftPx
                 }
         ) {
@@ -1696,12 +1711,16 @@ fun RarityLogoSymbol(
     }
 }
 
+/** The colour of the pack the cards on screen came from; card backs use it to fill their white field. */
+val LocalPackBackColor = androidx.compose.runtime.compositionLocalOf<Color?> { null }
+
 @Composable
 fun CardBackView(
     rarityHint: SkinRarity,
     isMisprint: Boolean,
     modifier: Modifier = Modifier,
-    showTeaserLabel: Boolean = true
+    showTeaserLabel: Boolean = true,
+    packColor: Color? = null
 ) {
     val infiniteTransition = rememberInfiniteTransition(label = "card_back_glow")
     val pulse by infiniteTransition.animateFloat(
@@ -1721,8 +1740,12 @@ fun CardBackView(
     }
     val shape = RoundedCornerShape(18.dp)
     val accent = CollectorTheme.colors.accentPrimary
+    // The card back's white field takes the colour of the pack it came from (or the rarity when there is no pack)
+    val fieldBase = packColor
+        ?: LocalPackBackColor.current
+        ?: androidx.compose.ui.graphics.lerp(rarityHint.primaryColor, Color.Black, 0.45f)
 
-    BoxWithConstraints(
+    Box(
         modifier = modifier
             .aspectRatio(0.665f)
             .shadow(
@@ -1732,100 +1755,49 @@ fun CardBackView(
                 spotColor = Color.Black.copy(alpha = 0.45f)
             )
             .clip(shape)
-            .background(CardBackDeep)
-            .border(
-                width = 2.6.dp,
-                brush = Brush.linearGradient(
-                    colors = listOf(
-                        MoonlightSilverBlue.copy(alpha = 0.85f),
-                        StudioGoldBright,
-                        frameColor.copy(alpha = pulse),
-                        StudioGoldBright
-                    )
-                ),
-                shape = shape
-            ),
+            .background(fieldBase),
         contentAlignment = Alignment.Center
     ) {
-        Image(
-            painter = painterResource(id = R.drawable.card_back_moba),
-            contentDescription = "MOBA CARDS card back artwork",
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize()
-        )
-
-        // App logo with the name under it
-        val cardWidth = maxWidth
-        val logoSize = cardWidth * 0.76f
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier
-                .align(Alignment.Center)
-                .offset(y = -(cardWidth * 0.13f))
-        ) {
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(logoSize)) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.radialGradient(
-                                colors = listOf(frameColor.copy(alpha = 0.34f * pulse), Color.Transparent)
-                            )
-                        )
-                )
-                Image(
-                    painter = painterResource(id = R.drawable.logo_m_gold),
-                    contentDescription = "Moba Cards logo",
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-            Spacer(modifier = Modifier.height(cardWidth * 0.015f))
-            Text(
-                text = "MOBA CARDS",
-                color = StudioGoldBright,
-                fontFamily = FredokaFontFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = (cardWidth.value * 0.108f).sp,
-                letterSpacing = (cardWidth.value * 0.009f).sp,
-                maxLines = 1,
-                style = androidx.compose.ui.text.TextStyle(
-                    shadow = androidx.compose.ui.graphics.Shadow(
-                        color = Color.Black.copy(alpha = 0.7f),
-                        offset = Offset(0f, 3f),
-                        blurRadius = 8f
-                    )
-                )
-            )
-        }
-
+        // the pack colour, shaded softly so it has depth like printed card stock
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
-                    Brush.radialGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            Color.Transparent,
-                            MoonlightNight.copy(alpha = 0.28f)
+                    Brush.verticalGradient(
+                        listOf(
+                            androidx.compose.ui.graphics.lerp(fieldBase, Color.White, 0.14f),
+                            fieldBase,
+                            androidx.compose.ui.graphics.lerp(fieldBase, Color.Black, 0.22f)
                         )
                     )
                 )
         )
-
-        val trimGold = StudioGoldBright
-        Canvas(modifier = Modifier.fillMaxSize().padding(10.dp)) {
-            drawRoundRect(
-                color = frameColor.copy(alpha = if (isMisprint || rarityHint.tierRank >= SkinRarity.EPIC.tierRank) 0.45f * pulse else 0.22f),
-                cornerRadius = CornerRadius(14.dp.toPx(), 14.dp.toPx()),
-                style = Stroke(width = 1.6.dp.toPx())
-            )
-            drawRoundRect(
-                color = trimGold.copy(alpha = 0.20f),
-                topLeft = Offset(5.dp.toPx(), 5.dp.toPx()),
-                size = Size(size.width - 10.dp.toPx(), size.height - 10.dp.toPx()),
-                cornerRadius = CornerRadius(11.dp.toPx(), 11.dp.toPx()),
-                style = Stroke(width = 0.9.dp.toPx())
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.linearGradient(
+                        listOf(
+                            Color.White.copy(alpha = 0.13f),
+                            Color.Transparent,
+                            Color.White.copy(alpha = 0.06f)
+                        )
+                    )
+                )
+        )
+        // the printed back: gold frame, M logo and MOBA CARDS (the white area of the print is transparent)
+        Image(
+            painter = painterResource(id = R.drawable.card_back_art),
+            contentDescription = "MOBA CARDS card back",
+            contentScale = ContentScale.FillBounds,
+            modifier = Modifier.fillMaxSize()
+        )
+        if (isMisprint || rarityHint.tierRank >= SkinRarity.EPIC.tierRank) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(3.dp)
+                    .border(1.6.dp, frameColor.copy(alpha = 0.55f * pulse), RoundedCornerShape(16.dp))
             )
         }
 
