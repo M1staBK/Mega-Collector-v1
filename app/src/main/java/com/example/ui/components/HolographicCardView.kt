@@ -1712,12 +1712,13 @@ fun CardBackView(
         )
 
         // App logo with the name under it
-        val logoSize = maxWidth * 0.58f
+        val cardWidth = maxWidth
+        val logoSize = cardWidth * 0.58f
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .align(Alignment.Center)
-                .offset(y = -(maxWidth * 0.05f))
+                .offset(y = -(cardWidth * 0.05f))
         ) {
             Box(contentAlignment = Alignment.Center, modifier = Modifier.size(logoSize)) {
                 Box(
@@ -1736,14 +1737,14 @@ fun CardBackView(
                     modifier = Modifier.fillMaxSize()
                 )
             }
-            Spacer(modifier = Modifier.height(maxWidth * 0.03f))
+            Spacer(modifier = Modifier.height(cardWidth * 0.03f))
             Text(
                 text = "MOBA CARDS",
                 color = StudioGoldBright,
                 fontFamily = FredokaFontFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = (maxWidth.value * 0.082f).sp,
-                letterSpacing = (maxWidth.value * 0.012f).sp,
+                fontSize = (cardWidth.value * 0.082f).sp,
+                letterSpacing = (cardWidth.value * 0.012f).sp,
                 maxLines = 1,
                 style = androidx.compose.ui.text.TextStyle(
                     shadow = androidx.compose.ui.graphics.Shadow(
