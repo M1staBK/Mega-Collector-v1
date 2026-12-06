@@ -85,6 +85,10 @@ import com.example.ui.theme.SkyAzure
 import com.example.ui.theme.StudioGoldBright
 import kotlin.math.roundToInt
 
+/**
+ * The card. [turntableRotationY] spins it around its vertical axis: 0 is the front, 180 is the back. Once the card
+ * turns past edge-on the card back is shown (un-mirrored), so the inspector can rotate it a full 360 degrees.
+ */
 @Composable
 fun HolographicCardView(
     card: OwnedCard,
@@ -92,7 +96,42 @@ fun HolographicCardView(
     tiltState: CardTiltState? = null,
     interactiveTilt: Boolean = false,
     compact: Boolean = false,
-    turntableRotationY: Float? = null
+    turntableRotationY: Float = 0f
+) {
+    val angle = ((turntableRotationY % 360f) + 360f) % 360f
+    if (angle == 0f) {
+        HolographicCardFace(card, modifier, tiltState, interactiveTilt, compact)
+        return
+    }
+    val showBack = angle > 90f && angle < 270f
+    val density = LocalDensity.current.density
+    Box(
+        modifier = modifier.graphicsLayer {
+            rotationY = angle
+            cameraDistance = 16f * density
+        }
+    ) {
+        if (showBack) {
+            Box(modifier = Modifier.graphicsLayer { rotationY = 180f }) {
+                CardBackView(
+                    rarityHint = card.rarity,
+                    isMisprint = card.isMisprint,
+                    showTeaserLabel = false
+                )
+            }
+        } else {
+            HolographicCardFace(card, Modifier, tiltState, interactiveTilt, compact)
+        }
+    }
+}
+
+@Composable
+private fun HolographicCardFace(
+    card: OwnedCard,
+    modifier: Modifier = Modifier,
+    tiltState: CardTiltState? = null,
+    interactiveTilt: Boolean = false,
+    compact: Boolean = false
 ) {
     val pitch = tiltState?.pitchDegrees ?: 0f
     val roll = tiltState?.rollDegrees ?: 0f
@@ -196,11 +235,8 @@ fun HolographicCardView(
             .then(dragModifier)
             .graphicsLayer {
                 rotationX = pitch
-                rotationY = turntableRotationY ?: roll
-                scaleX = if (turntableRotationY != null) {
-                    kotlin.math.abs(kotlin.math.cos(Math.toRadians(turntableRotationY.toDouble()))).toFloat().coerceAtLeast(0.035f)
-                } else 1f
-                cameraDistance = 22f * density
+                rotationY = roll
+                cameraDistance = 14f * density
             }
             .shadow(
                 elevation = if (compact) 5.dp else 10.dp,
@@ -239,11 +275,7 @@ fun HolographicCardView(
         }
         val tagAccent = if (card.isMisprint) MisprintNeon else card.rarity.primaryColor
 
-        val showingBack = turntableRotationY != null &&
-            kotlin.math.cos(Math.toRadians(turntableRotationY.toDouble())) < 0.0
-        if (showingBack) {
-            CardBackFaceView(card = card, compact = compact, modifier = Modifier.fillMaxSize())
-        } else if (isFullArtLegend) {
+        if (isFullArtLegend) {
             // FULL-ART RENDER. The background is auto-filled from the art itself, so nothing ever looks empty.
             AutoFillBackdrop(
                 imageUrl = card.imageUrl,
@@ -385,6 +417,14 @@ fun HolographicCardView(
                     )
             )
 
+            if (!compact) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(4.dp)
+                        .border(1.dp, card.rarity.primaryColor.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+                )
+            }
             Column(modifier = Modifier.fillMaxSize()) {
                 Box(
                     modifier = Modifier
@@ -479,7 +519,6 @@ fun HolographicCardView(
 
         // Layer 3: Gyroscope-reactive specular sheen + Collectible Holographic Prism (strictly Collector & Legend only!)
         val foilGold = StudioGoldBright
-        if (!showingBack) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -612,71 +651,6 @@ fun HolographicCardView(
                             strokeWidth = 1.6f
                         )
                     }
-                }
-            }
-        }
-        }
-    }
-}
-
-
-@Composable
-private fun CardBackFaceView(
-    card: OwnedCard,
-    compact: Boolean,
-    modifier: Modifier = Modifier
-) {
-    val shape = RoundedCornerShape(if (compact) 14.dp else 18.dp)
-    Box(
-        modifier = modifier
-            .graphicsLayer { rotationY = 180f }
-            .clip(shape)
-            .background(
-                Brush.linearGradient(
-                    listOf(Color(0xFF111326), Color(0xFF242044), Color(0xFF101321))
-                )
-            )
-            .border(
-                width = if (compact) 2.dp else 3.dp,
-                brush = Brush.linearGradient(
-                    listOf(card.rarity.primaryColor, Color(0xFFFFD76A), card.rarity.secondaryColor, card.rarity.primaryColor)
-                ),
-                shape = shape
-            )
-            .padding(if (compact) 8.dp else 14.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .border(1.dp, card.rarity.primaryColor.copy(alpha = 0.55f), RoundedCornerShape(12.dp)),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 12.dp)) {
-                Box(
-                    modifier = Modifier
-                        .size(if (compact) 54.dp else 104.dp)
-                        .border(2.dp, card.rarity.primaryColor.copy(alpha = 0.8f), CircleShape)
-                        .background(card.rarity.primaryColor.copy(alpha = 0.10f), CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Default.Bolt, contentDescription = null, tint = card.rarity.primaryColor, modifier = Modifier.size(if (compact) 30.dp else 58.dp))
-                }
-                Text(
-                    "MOBA COMPANION",
-                    color = Color.White,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = if (compact) 10.sp else 19.sp,
-                    letterSpacing = if (compact) 1.sp else 3.sp
-                )
-                Text(
-                    "${card.rarity.displayName.uppercase()} • COLLECTOR SERIES",
-                    color = card.rarity.primaryColor,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = if (compact) 7.sp else 11.sp
-                )
-                if (!compact) {
-                    Text("${card.heroName}  ·  ${card.skinName}", color = Color.White.copy(alpha = 0.78f), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -1738,13 +1712,12 @@ fun CardBackView(
         )
 
         // App logo with the name under it
-        val cardWidth = maxWidth
-        val logoSize = cardWidth * 0.58f
+        val logoSize = maxWidth * 0.58f
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .align(Alignment.Center)
-                .offset(y = -(cardWidth * 0.05f))
+                .offset(y = -(maxWidth * 0.05f))
         ) {
             Box(contentAlignment = Alignment.Center, modifier = Modifier.size(logoSize)) {
                 Box(
@@ -1763,14 +1736,14 @@ fun CardBackView(
                     modifier = Modifier.fillMaxSize()
                 )
             }
-            Spacer(modifier = Modifier.height(cardWidth * 0.03f))
+            Spacer(modifier = Modifier.height(maxWidth * 0.03f))
             Text(
                 text = "MOBA CARDS",
                 color = StudioGoldBright,
                 fontFamily = FredokaFontFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = (cardWidth.value * 0.082f).sp,
-                letterSpacing = (cardWidth.value * 0.012f).sp,
+                fontSize = (maxWidth.value * 0.082f).sp,
+                letterSpacing = (maxWidth.value * 0.012f).sp,
                 maxLines = 1,
                 style = androidx.compose.ui.text.TextStyle(
                     shadow = androidx.compose.ui.graphics.Shadow(
