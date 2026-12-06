@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,10 +42,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.consume
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -79,6 +83,7 @@ fun CardInspectScreen(
     val palette = CollectorTheme.colors
     val tiltState = rememberCardTiltState()
     var showRecycleConfirm by remember { mutableStateOf(false) }
+    var turntableRotationY by remember { mutableFloatStateOf(0f) }
 
     Box(
         modifier = Modifier
@@ -159,6 +164,7 @@ fun CardInspectScreen(
                         onClick = {
                             onButtonClickSfx()
                             tiltState.calibrateCenter()
+                            turntableRotationY = 0f
                         },
                         modifier = Modifier
                             .size(48.dp)
@@ -177,15 +183,30 @@ fun CardInspectScreen(
 
             // 3D Gyroscope Card Showcase
             Box(
-                modifier = Modifier.width(280.dp),
+                modifier = Modifier
+                    .width(280.dp)
+                    .pointerInput(card.instanceId) {
+                        detectDragGestures { change, dragAmount ->
+                            change.consume()
+                            // Horizontal drag rotates the physical card continuously through 360 degrees.
+                            turntableRotationY = (turntableRotationY + dragAmount.x * 0.9f) % 360f
+                            tiltState.updateFromDrag(0f, dragAmount.y)
+                        }
+                    },
                 contentAlignment = Alignment.Center
             ) {
                 HolographicCardView(
                     card = card,
                     tiltState = tiltState,
-                    interactiveTilt = true
+                    interactiveTilt = false,
+                    turntableRotationY = turntableRotationY
                 )
             }
+            Text(
+                text = "DRAG LEFT OR RIGHT TO ROTATE 360° • VIEW FRONT & BACK",
+                style = MaterialTheme.typography.labelSmall,
+                color = palette.accentPrimary
+            )
 
             Spacer(modifier = Modifier.height(14.dp))
 

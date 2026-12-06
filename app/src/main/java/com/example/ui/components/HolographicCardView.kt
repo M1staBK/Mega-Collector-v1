@@ -91,7 +91,8 @@ fun HolographicCardView(
     modifier: Modifier = Modifier,
     tiltState: CardTiltState? = null,
     interactiveTilt: Boolean = false,
-    compact: Boolean = false
+    compact: Boolean = false,
+    turntableRotationY: Float? = null
 ) {
     val pitch = tiltState?.pitchDegrees ?: 0f
     val roll = tiltState?.rollDegrees ?: 0f
@@ -195,8 +196,11 @@ fun HolographicCardView(
             .then(dragModifier)
             .graphicsLayer {
                 rotationX = pitch
-                rotationY = roll
-                cameraDistance = 14f * density
+                rotationY = turntableRotationY ?: roll
+                scaleX = if (turntableRotationY != null) {
+                    kotlin.math.abs(kotlin.math.cos(Math.toRadians(turntableRotationY.toDouble()))).toFloat().coerceAtLeast(0.035f)
+                } else 1f
+                cameraDistance = 22f * density
             }
             .shadow(
                 elevation = if (compact) 5.dp else 10.dp,
@@ -235,7 +239,11 @@ fun HolographicCardView(
         }
         val tagAccent = if (card.isMisprint) MisprintNeon else card.rarity.primaryColor
 
-        if (isFullArtLegend) {
+        val showingBack = turntableRotationY != null &&
+            kotlin.math.cos(Math.toRadians(turntableRotationY.toDouble())) < 0.0
+        if (showingBack) {
+            CardBackFaceView(card = card, compact = compact, modifier = Modifier.fillMaxSize())
+        } else if (isFullArtLegend) {
             // FULL-ART RENDER. The background is auto-filled from the art itself, so nothing ever looks empty.
             AutoFillBackdrop(
                 imageUrl = card.imageUrl,
@@ -471,6 +479,7 @@ fun HolographicCardView(
 
         // Layer 3: Gyroscope-reactive specular sheen + Collectible Holographic Prism (strictly Collector & Legend only!)
         val foilGold = StudioGoldBright
+        if (!showingBack) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -603,6 +612,71 @@ fun HolographicCardView(
                             strokeWidth = 1.6f
                         )
                     }
+                }
+            }
+        }
+        }
+    }
+}
+
+
+@Composable
+private fun CardBackFaceView(
+    card: OwnedCard,
+    compact: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(if (compact) 14.dp else 18.dp)
+    Box(
+        modifier = modifier
+            .graphicsLayer { rotationY = 180f }
+            .clip(shape)
+            .background(
+                Brush.linearGradient(
+                    listOf(Color(0xFF111326), Color(0xFF242044), Color(0xFF101321))
+                )
+            )
+            .border(
+                width = if (compact) 2.dp else 3.dp,
+                brush = Brush.linearGradient(
+                    listOf(card.rarity.primaryColor, Color(0xFFFFD76A), card.rarity.secondaryColor, card.rarity.primaryColor)
+                ),
+                shape = shape
+            )
+            .padding(if (compact) 8.dp else 14.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .border(1.dp, card.rarity.primaryColor.copy(alpha = 0.55f), RoundedCornerShape(12.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 12.dp)) {
+                Box(
+                    modifier = Modifier
+                        .size(if (compact) 54.dp else 104.dp)
+                        .border(2.dp, card.rarity.primaryColor.copy(alpha = 0.8f), CircleShape)
+                        .background(card.rarity.primaryColor.copy(alpha = 0.10f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Default.Bolt, contentDescription = null, tint = card.rarity.primaryColor, modifier = Modifier.size(if (compact) 30.dp else 58.dp))
+                }
+                Text(
+                    "MOBA COMPANION",
+                    color = Color.White,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = if (compact) 10.sp else 19.sp,
+                    letterSpacing = if (compact) 1.sp else 3.sp
+                )
+                Text(
+                    "${card.rarity.displayName.uppercase()} • COLLECTOR SERIES",
+                    color = card.rarity.primaryColor,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = if (compact) 7.sp else 11.sp
+                )
+                if (!compact) {
+                    Text("${card.heroName}  ·  ${card.skinName}", color = Color.White.copy(alpha = 0.78f), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
