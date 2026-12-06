@@ -220,6 +220,20 @@ fun HolographicCardView(
             }
     ) {
         val narrowMiniCard = compact && maxWidth < 135.dp
+        // Header row (tag, stars, rarity logo) sits above the art on regular cards and over the art on full arts
+        val headerH = when {
+            narrowMiniCard -> 15.dp
+            compact -> 18.dp
+            else -> 38.dp
+        }
+        val tagText = when {
+            card.isMisprint -> "1/1"
+            isHoloCard && isFullArtLegend -> if (compact) "HOLO ART" else "HOLO\nFULLART"
+            isHoloCard -> "HOLO"
+            isFullArtLegend -> "FULLART"
+            else -> "BASE"
+        }
+        val tagAccent = if (card.isMisprint) MisprintNeon else card.rarity.primaryColor
 
         if (isFullArtLegend) {
             // FULL-ART RENDER. The background is auto-filled from the art itself, so nothing ever looks empty.
@@ -292,23 +306,14 @@ fun HolographicCardView(
                     .size(width = if (compact) 36.dp else 68.dp, height = if (compact) 22.dp else 40.dp)
             )
 
-            if (isHoloCard) {
-                HoloEditionTopTag(
-                    compact = compact,
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(if (compact) 6.dp else 10.dp)
-                )
-            }
-
-            if (card.isMisprint) {
-                MisprintTopTag(
-                    compact = compact,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(if (compact) 6.dp else 10.dp)
-                )
-            }
+            CardTopBar(
+                card = card,
+                tag = tagText,
+                tagAccent = tagAccent,
+                compact = compact,
+                narrowMiniCard = narrowMiniCard,
+                modifier = Modifier.align(Alignment.TopStart)
+            )
 
             Column(
                 modifier = Modifier
@@ -320,12 +325,6 @@ fun HolographicCardView(
                     ),
                 verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 7.dp)
             ) {
-                RarityRibbon(
-                    card = card,
-                    compact = compact,
-                    narrowMiniCard = narrowMiniCard,
-                    modifier = Modifier.padding(top = 0.dp)
-                )
                 VoiceQuotePlaque(
                     voiceQuote = voiceQuote,
                     heroName = card.heroName,
@@ -354,10 +353,11 @@ fun HolographicCardView(
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            0.0f to Color(0x8C2B2738),
-                            0.55f to Color(0xB3232030),
-                            0.82f to Color(0xD11B1B27),
-                            1.0f to Color(0xEB14151E)
+                            0.0f to Color(0x24101018),
+                            0.30f to Color(0x3314141F),
+                            0.60f to Color(0x6612131C),
+                            0.85f to Color(0x9912131C),
+                            1.0f to Color(0xB30E0F16)
                         )
                     )
             )
@@ -381,7 +381,7 @@ fun HolographicCardView(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = framePad, top = framePad, end = framePad)
+                        .padding(start = framePad, top = headerH, end = framePad)
                         .aspectRatio(WIDE_CARD_ART_ASPECT)
                         .clip(artCorner)
                         .background(Color(0xFF0E1019))
@@ -417,32 +417,7 @@ fun HolographicCardView(
                             SkinFallbackArt(modifier = Modifier.fillMaxSize())
                         }
                     }
-
-                    if (isHoloCard) {
-                        HoloEditionTopTag(
-                            compact = compact,
-                            modifier = Modifier
-                                .align(Alignment.TopStart)
-                                .padding(if (compact) 5.dp else 7.dp)
-                        )
-                    }
-
-                    if (card.isMisprint) {
-                        MisprintTopTag(
-                            compact = compact,
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(if (compact) 5.dp else 7.dp)
-                        )
-                    }
                 }
-
-                RarityRibbon(
-                    card = card,
-                    compact = compact,
-                    narrowMiniCard = narrowMiniCard,
-                    modifier = Modifier.padding(horizontal = framePad)
-                )
 
                 Box(
                     modifier = Modifier
@@ -483,6 +458,15 @@ fun HolographicCardView(
                     }
                 }
             }
+
+            CardTopBar(
+                card = card,
+                tag = tagText,
+                tagAccent = tagAccent,
+                compact = compact,
+                narrowMiniCard = narrowMiniCard,
+                modifier = Modifier.align(Alignment.TopStart)
+            )
         }
 
         // Layer 3: Gyroscope-reactive specular sheen + Collectible Holographic Prism (strictly Collector & Legend only!)
@@ -662,7 +646,9 @@ private fun AutoFillBackdrop(
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
-                colorFilter = colorFilter,
+                colorFilter = colorFilter ?: androidx.compose.ui.graphics.ColorFilter.colorMatrix(
+                    androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(1.25f) }
+                ),
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
@@ -1072,45 +1058,63 @@ private fun CardFooterRow(
     compact: Boolean,
     narrowMiniCard: Boolean
 ) {
-    Row(
+    val dotColor = if (card.isMisprint) (card.misprintAnomaly?.accentA ?: MisprintNeon) else card.rarity.primaryColor
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = if (compact) 2.dp else 5.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.Bottom
+            .padding(horizontal = if (compact) 2.dp else 5.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(end = if (compact) 4.dp else 8.dp)
+        Text(
+            text = card.skinName,
+            style = when {
+                narrowMiniCard -> MaterialTheme.typography.titleSmall.copy(
+                    fontSize = 11.sp, lineHeight = 12.5.sp, fontWeight = FontWeight.ExtraBold
+                )
+                compact -> MaterialTheme.typography.titleMedium.copy(
+                    fontSize = 14.sp, lineHeight = 15.5.sp, fontWeight = FontWeight.ExtraBold
+                )
+                else -> MaterialTheme.typography.titleLarge.copy(
+                    fontSize = 24.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold
+                )
+            },
+            color = Color.White,
+            maxLines = if (compact) 1 else 2,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(modifier = Modifier.height(if (compact) 2.dp else 6.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
+                modifier = Modifier.weight(1f).padding(end = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp)
+                horizontalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 8.dp)
             ) {
+                Box(
+                    modifier = Modifier
+                        .size(if (compact) 5.dp else 10.dp)
+                        .clip(CircleShape)
+                        .background(dotColor)
+                )
                 Text(
-                    text = card.heroName.uppercase(),
-                    style = MaterialTheme.typography.labelSmall.copy(
+                    text = card.heroName,
+                    style = MaterialTheme.typography.labelLarge.copy(
                         fontSize = when {
-                            narrowMiniCard -> 8.5.sp
+                            narrowMiniCard -> 8.sp
                             compact -> 10.sp
-                            else -> 13.5.sp
+                            else -> 16.sp
                         },
-                        lineHeight = when {
-                            narrowMiniCard -> 10.sp
-                            compact -> 11.5.sp
-                            else -> 15.sp
-                        },
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = if (compact) 0.5.sp else 0.9.sp
+                        fontWeight = FontWeight.SemiBold
                     ),
-                    color = StudioGoldBright,
+                    color = Color.White,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 if (card.isMisprint && card.misprintAnomaly != null && !compact) {
                     Text(
-                        text = "• 1/1 ${card.misprintAnomaly.title.uppercase()}",
+                        text = "• ${card.misprintAnomaly.title.uppercase()}",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontSize = 9.5.sp,
                             fontWeight = FontWeight.ExtraBold
@@ -1121,76 +1125,162 @@ private fun CardFooterRow(
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(if (compact) 0.5.dp else 2.dp))
-            Text(
-                text = card.skinName,
-                style = when {
-                    narrowMiniCard -> MaterialTheme.typography.titleSmall.copy(
-                        fontSize = 11.sp,
-                        lineHeight = 12.5.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                    compact -> MaterialTheme.typography.titleMedium.copy(
-                        fontSize = 13.5.sp,
-                        lineHeight = 15.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                    else -> MaterialTheme.typography.titleLarge.copy(
-                        fontSize = 20.sp,
-                        lineHeight = 22.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                },
-                color = Color.White,
-                maxLines = if (compact) 1 else 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(modifier = Modifier.height(if (compact) 1.5.dp else 3.5.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp)
-            ) {
-                Box(
+            if (!narrowMiniCard) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 7.dp),
                     modifier = Modifier
-                        .size(if (compact) 4.5.dp else 6.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (card.isMisprint) (card.misprintAnomaly?.accentA ?: MisprintNeon)
-                            else card.rarity.primaryColor
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(Color(0x66000000))
+                        .border(if (compact) 0.8.dp else 1.4.dp, dotColor, RoundedCornerShape(999.dp))
+                        .padding(
+                            horizontal = if (compact) 6.dp else 13.dp,
+                            vertical = if (compact) 1.5.dp else 5.dp
                         )
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(if (compact) 4.dp else 9.dp)
+                            .clip(CircleShape)
+                            .background(dotColor)
+                    )
+                    Text(
+                        text = card.role.ifBlank { "Hero" },
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontSize = if (compact) 8.5.sp else 15.sp,
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        color = Color.White,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Header strip: tag pill (BASE / HOLO / FULLART), star pill, and the rarity logo tab in the top-right corner. */
+@Composable
+private fun CardTopBar(
+    card: OwnedCard,
+    tag: String,
+    tagAccent: Color,
+    compact: Boolean,
+    narrowMiniCard: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val rarity = card.rarity
+    val pad = when {
+        narrowMiniCard -> 4.dp
+        compact -> 5.dp
+        else -> 9.dp
+    }
+    val badgeW = when {
+        narrowMiniCard -> 26.dp
+        compact -> 32.dp
+        else -> 62.dp
+    }
+    val badgeH = when {
+        narrowMiniCard -> 27.dp
+        compact -> 34.dp
+        else -> 66.dp
+    }
+    Box(modifier = modifier.fillMaxWidth()) {
+        // tag pill
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(start = pad, top = pad)
+                .clip(RoundedCornerShape(999.dp))
+                .background(Color(0x66000000))
+                .border(if (compact) 0.8.dp else 1.4.dp, tagAccent.copy(alpha = 0.85f), RoundedCornerShape(999.dp))
+                .padding(
+                    horizontal = if (compact) 5.dp else 11.dp,
+                    vertical = if (compact) 1.dp else 4.dp
                 )
+        ) {
+            Text(
+                text = tag,
+                color = Color.White,
+                fontFamily = FredokaFontFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = when {
+                    narrowMiniCard -> 5.5.sp
+                    compact -> 6.5.sp
+                    else -> 11.sp
+                },
+                lineHeight = when {
+                    narrowMiniCard -> 6.5.sp
+                    compact -> 7.5.sp
+                    else -> 12.sp
+                },
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                maxLines = 2
+            )
+        }
+
+        // star pill: one gold star per rarity tier
+        if (!narrowMiniCard) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(end = badgeW + (if (compact) 3.dp else 6.dp), top = pad)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color(0x8C000000))
+                    .border(if (compact) 0.6.dp else 1.dp, StudioGoldBright.copy(alpha = 0.35f), RoundedCornerShape(999.dp))
+                    .padding(
+                        horizontal = if (compact) 4.dp else 11.dp,
+                        vertical = if (compact) 1.dp else 4.dp
+                    )
+            ) {
                 Text(
-                    text = card.role.ifBlank { "Hero" },
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontSize = when {
-                            narrowMiniCard -> 8.sp
-                            compact -> 9.5.sp
-                            else -> 13.sp
-                        },
-                        lineHeight = when {
-                            narrowMiniCard -> 9.5.sp
-                            compact -> 11.sp
-                            else -> 15.sp
-                        },
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.3.sp
-                    ),
-                    color = if (card.isMisprint) {
-                        (card.misprintAnomaly?.accentA ?: MisprintNeon)
-                    } else {
-                        Color(0xFFE2E8F0)
-                    },
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    text = "★".repeat(rarity.tierRank),
+                    color = StudioGoldBright,
+                    fontSize = if (compact) 6.sp else 12.sp,
+                    letterSpacing = if (compact) 0.sp else 1.sp,
+                    maxLines = 1
                 )
             }
         }
 
-        RarityLogoBadge(
-            rarity = card.rarity,
-            compact = compact,
-            narrowMiniCard = narrowMiniCard
-        )
+        // rarity logo tab (our own emblem)
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .size(width = badgeW, height = badgeH)
+                .clip(RoundedCornerShape(bottomStart = if (compact) 10.dp else 20.dp))
+                .background(Color(0xD90B0C14))
+                .border(
+                    if (compact) 0.9.dp else 1.5.dp,
+                    rarity.primaryColor,
+                    RoundedCornerShape(bottomStart = if (compact) 10.dp else 20.dp)
+                )
+        ) {
+            RarityLogoSymbol(
+                rarity = rarity,
+                modifier = Modifier.size(
+                    when {
+                        narrowMiniCard -> 17.dp
+                        compact -> 20.dp
+                        else -> 34.dp
+                    }
+                )
+            )
+            if (!narrowMiniCard) {
+                Spacer(modifier = Modifier.height(if (compact) 1.dp else 3.dp))
+                Text(
+                    text = rarity.displayName.uppercase(),
+                    color = rarity.primaryColor,
+                    fontFamily = FredokaFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = if (compact) 4.8.sp else 9.sp,
+                    letterSpacing = if (compact) 0.2.sp else 0.4.sp,
+                    maxLines = 1
+                )
+            }
+        }
     }
 }
 
@@ -1541,7 +1631,7 @@ fun CardBackView(
     val shape = RoundedCornerShape(18.dp)
     val accent = CollectorTheme.colors.accentPrimary
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .aspectRatio(0.665f)
             .shadow(
@@ -1567,11 +1657,55 @@ fun CardBackView(
         contentAlignment = Alignment.Center
     ) {
         Image(
-            painter = painterResource(id = R.drawable.bg_card_back),
-            contentDescription = "MEGA COLLECTOR card back artwork",
+            painter = painterResource(id = R.drawable.card_back_moba),
+            contentDescription = "MOBA CARDS card back artwork",
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()
         )
+
+        // App logo with the name under it
+        val logoSize = maxWidth * 0.58f
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .align(Alignment.Center)
+                .offset(y = -(maxWidth * 0.05f))
+        ) {
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(logoSize)) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.radialGradient(
+                                colors = listOf(frameColor.copy(alpha = 0.34f * pulse), Color.Transparent)
+                            )
+                        )
+                )
+                Image(
+                    painter = painterResource(id = R.drawable.logo_m_gold),
+                    contentDescription = "Moba Cards logo",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+            Spacer(modifier = Modifier.height(maxWidth * 0.03f))
+            Text(
+                text = "MOBA CARDS",
+                color = StudioGoldBright,
+                fontFamily = FredokaFontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = (maxWidth.value * 0.082f).sp,
+                letterSpacing = (maxWidth.value * 0.012f).sp,
+                maxLines = 1,
+                style = androidx.compose.ui.text.TextStyle(
+                    shadow = androidx.compose.ui.graphics.Shadow(
+                        color = Color.Black.copy(alpha = 0.7f),
+                        offset = Offset(0f, 3f),
+                        blurRadius = 8f
+                    )
+                )
+            )
+        }
 
         Box(
             modifier = Modifier

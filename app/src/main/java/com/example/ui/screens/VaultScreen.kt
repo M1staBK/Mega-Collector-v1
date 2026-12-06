@@ -48,11 +48,18 @@ fun VaultScreen(
             )
     }
 
-    val bookmarks = remember(unique) {
+    val fullArtVersion = com.example.ui.components.FullArtRoster.version
+    val bookmarks = remember(unique, fullArtVersion) {
         buildList {
             add(BinderBookmark("ALL", "ALL", Color(0xFFE2E8F0), unique.size))
             add(BinderBookmark("MISPRINT", "1/1", Color(0xFFF43F5E), unique.count { it.isMisprint }))
             add(BinderBookmark("HOLO", "HOLO", Color(0xFF38BDF8), unique.count { it.isHolographicEdition }))
+            add(
+                BinderBookmark(
+                    "FULLART", "FULLART", Color(0xFFFBBF24),
+                    unique.count { com.example.ui.components.FullArtRoster.contains(it.heroName, it.skinName) }
+                )
+            )
             listOf(
                 SkinRarity.LEGEND to "LEGEND",
                 SkinRarity.COLLECTOR to "COLLECT",
@@ -67,11 +74,12 @@ fun VaultScreen(
         }
     }
 
-    val shown = remember(unique, selected) {
+    val shown = remember(unique, selected, fullArtVersion) {
         when (selected) {
             "ALL" -> unique
             "MISPRINT" -> unique.filter { it.isMisprint }
             "HOLO" -> unique.filter { it.isHolographicEdition }
+            "FULLART" -> unique.filter { com.example.ui.components.FullArtRoster.contains(it.heroName, it.skinName) }
             else -> unique.filter { it.rarity.name == selected }
         }
     }
