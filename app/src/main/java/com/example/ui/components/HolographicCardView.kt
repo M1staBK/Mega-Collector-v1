@@ -87,9 +87,10 @@ import com.example.ui.theme.StudioGoldBright
 import kotlin.math.roundToInt
 
 /**
- * The card. [turntableRotationY] spins it around its vertical axis: 0 is the front, 180 is the back. The card has a
- * real thickness: while it turns, a slab of card-stock edge fills the gap between the two faces, so it never
- * shrinks to nothing when it is edge-on. Past edge-on the card back is shown (un-mirrored).
+ * The card. [turntableRotationY] spins it around its vertical axis: 0 is the front, 180 is the back. Left out, the card
+ * is drawn on its own (grids, pack opening). When it is given, the card gets real thickness: a slab of card-stock
+ * edge fills the gap between the faces while it turns, and the edge and BOTH faces sit in one container that tilts
+ * with the finger or gyroscope, so the back and the edge move exactly like the front.
  */
 @Composable
 fun HolographicCardView(
@@ -98,19 +99,21 @@ fun HolographicCardView(
     tiltState: CardTiltState? = null,
     interactiveTilt: Boolean = false,
     compact: Boolean = false,
-    turntableRotationY: Float = 0f
+    turntableRotationY: Float = Float.NaN
 ) {
-    val angle = ((turntableRotationY % 360f) + 360f) % 360f
-    if (angle == 0f) {
+    if (turntableRotationY.isNaN()) {
         HolographicCardFace(card, modifier, tiltState, interactiveTilt, compact)
         return
     }
+    val angle = ((turntableRotationY % 360f) + 360f) % 360f
     val showBack = angle > 90f && angle < 270f
     val density = LocalDensity.current.density
     val rad = Math.toRadians(angle.toDouble())
     val s = kotlin.math.sin(rad).toFloat()
     val c = kotlin.math.cos(rad).toFloat()
     val thickness = 8.dp
+    val pitch = tiltState?.pitchDegrees ?: 0f
+    val roll = tiltState?.rollDegrees ?: 0f
     BoxWithConstraints(modifier = modifier) {
         val cardW = maxWidth
         val cardH = cardW / 0.665f
@@ -118,66 +121,76 @@ fun HolographicCardView(
         val edgeW = faceHalf * 2f + thickness * kotlin.math.abs(s)
         val nearZ = if (showBack) -thickness.value / 2f else thickness.value / 2f
         val shiftPx = nearZ * s * density
-        // Almost no perspective, so the edge strip has exactly the same height as the faces at every angle
+        // Almost no perspective, so the edge has exactly the same height as the faces at every angle and tilt
         val cameraPx = cardW.value * density * 30f
         val cornerPx = 18f * density
         val stock = androidx.compose.ui.graphics.lerp(Color(0xFFF1EAD8), card.rarity.primaryColor, 0.16f)
         val shade = androidx.compose.ui.graphics.lerp(stock, Color.Black, 0.30f)
 
-        // The card edge: card stock with faint paper layers, as wide as both faces together
+        // One container for edge + faces: it tilts as a single solid card
         Box(
-            modifier = Modifier
-                .align(Alignment.Center)
-                .size(width = edgeW, height = cardH)
-                .clip(
-                    androidx.compose.foundation.shape.GenericShape { size, _ ->
-                        // same corner height as the card faces; only the width of the corners shrinks with the strip
-                        val rx = minOf(cornerPx, size.width / 2f)
-                        val ry = minOf(cornerPx, size.height / 2f)
-                        addRoundRect(
-                            androidx.compose.ui.geometry.RoundRect(
-                                0f, 0f, size.width, size.height,
-                                androidx.compose.ui.geometry.CornerRadius(rx, ry)
-                            )
-                        )
-                    }
-                )
-                .drawBehind {
-                    drawRect(
-                        brush = Brush.horizontalGradient(listOf(shade, stock, stock, shade))
-                    )
-                    for (i in 1..7) {
-                        val x = size.width * i / 8f
-                        drawLine(
-                            color = Color.Black.copy(alpha = 0.10f),
-                            start = Offset(x, 0f),
-                            end = Offset(x, size.height),
-                            strokeWidth = 1f
-                        )
-                    }
-                }
-        )
-
-        // The face turned toward the viewer, on top
-        Box(
+            contentAlignment = Alignment.Center,
             modifier = Modifier
                 .align(Alignment.Center)
                 .graphicsLayer {
+                    rotationX = pitch
+                    rotationY = roll
+                    cameraDistance = cameraPx
+                }
+        ) {
+            if (kotlin.math.abs(s) > 0.001f) {
+                Box(
+                    modifier = Modifier
+                        .size(width = edgeW, height = cardH)
+                        .clip(
+                            androidx.compose.foundation.shape.GenericShape { size, _ ->
+                                // same corner height as the faces; only the width of the corners shrinks with the strip
+                                val rx = minOf(cornerPx, size.width / 2f)
+                                val ry = minOf(cornerPx, size.height / 2f)
+                                addRoundRect(
+                                    androidx.compose.ui.geometry.RoundRect(
+                                        0f, 0f, size.width, size.height,
+                                        androidx.compose.ui.geometry.CornerRadius(rx, ry)
+                                    )
+                                )
+                            }
+                        )
+                        .drawBehind {
+                            drawRect(
+                                brush = Brush.horizontalGradient(listOf(shade, stock, stock, shade))
+                            )
+                            for (i in 1..7) {
+                                val x = size.width * i / 8f
+                                drawLine(
+                                    color = Color.Black.copy(alpha = 0.10f),
+                                    start = Offset(x, 0f),
+                                    end = Offset(x, size.height),
+                                    strokeWidth = 1f
+                                )
+                            }
+                        }
+                )
+            }
+
+            // The face turned toward the viewer, on top of the edge
+            Box(
+                modifier = Modifier.graphicsLayer {
                     rotationY = angle
                     cameraDistance = cameraPx
                     translationX = shiftPx
                 }
-        ) {
-            if (showBack) {
-                Box(modifier = Modifier.graphicsLayer { rotationY = 180f }) {
-                    CardBackView(
-                        rarityHint = card.rarity,
-                        isMisprint = card.isMisprint,
-                        showTeaserLabel = false
-                    )
+            ) {
+                if (showBack) {
+                    Box(modifier = Modifier.graphicsLayer { rotationY = 180f }) {
+                        CardBackView(
+                            rarityHint = card.rarity,
+                            isMisprint = card.isMisprint,
+                            showTeaserLabel = false
+                        )
+                    }
+                } else {
+                    HolographicCardFace(card, Modifier, tiltState, interactiveTilt, compact, applyTilt = false)
                 }
-            } else {
-                HolographicCardFace(card, Modifier, tiltState, interactiveTilt, compact)
             }
         }
     }
@@ -189,7 +202,8 @@ private fun HolographicCardFace(
     modifier: Modifier = Modifier,
     tiltState: CardTiltState? = null,
     interactiveTilt: Boolean = false,
-    compact: Boolean = false
+    compact: Boolean = false,
+    applyTilt: Boolean = true
 ) {
     val pitch = tiltState?.pitchDegrees ?: 0f
     val roll = tiltState?.rollDegrees ?: 0f
@@ -292,8 +306,8 @@ private fun HolographicCardFace(
             .aspectRatio(0.665f)
             .then(dragModifier)
             .graphicsLayer {
-                rotationX = pitch
-                rotationY = roll
+                rotationX = if (applyTilt) pitch else 0f
+                rotationY = if (applyTilt) roll else 0f
                 cameraDistance = 14f * density
             }
             .shadow(
@@ -1792,14 +1806,6 @@ fun CardBackView(
             contentScale = ContentScale.FillBounds,
             modifier = Modifier.fillMaxSize()
         )
-        if (isMisprint || rarityHint.tierRank >= SkinRarity.EPIC.tierRank) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(3.dp)
-                    .border(1.6.dp, frameColor.copy(alpha = 0.55f * pulse), RoundedCornerShape(16.dp))
-            )
-        }
 
         if (showTeaserLabel) {
             val teaserText = when {
