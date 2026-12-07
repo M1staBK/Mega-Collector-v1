@@ -1,5 +1,10 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -87,10 +92,10 @@ import com.example.ui.theme.StudioGoldBright
 import kotlin.math.roundToInt
 
 /**
- * The card. [turntableRotationY] spins it around its vertical axis: 0 is the front, 180 is the back. Left out, the card
- * is drawn on its own (grids, pack opening). When it is given, the card gets real thickness: a slab of card-stock
- * edge fills the gap between the faces while it turns, and the edge and BOTH faces sit in one container that tilts
- * with the finger or gyroscope, so the back and the edge move exactly like the front.
+ * The card. [turntableRotationY] spins it around its vertical axis: 0 is the front, 180 is the back. Left out, the
+ * card is drawn on its own (grids, pack opening). When it is given, the card is drawn in real 3D perspective with
+ * a solid edge: the near side of the card looks larger, the thickness is a proper extruded rounded rectangle, and
+ * the front, the edge and the back all move as ONE solid object when the card is tilted.
  */
 @Composable
 fun HolographicCardView(
@@ -106,93 +111,173 @@ fun HolographicCardView(
         return
     }
     val angle = ((turntableRotationY % 360f) + 360f) % 360f
-    val showBack = angle > 90f && angle < 270f
-    val density = LocalDensity.current.density
-    val rad = Math.toRadians(angle.toDouble())
-    val s = kotlin.math.sin(rad).toFloat()
-    val c = kotlin.math.cos(rad).toFloat()
-    val thickness = 8.dp
     val pitch = tiltState?.pitchDegrees ?: 0f
     val roll = tiltState?.rollDegrees ?: 0f
-    BoxWithConstraints(modifier = modifier) {
-        val cardW = maxWidth
-        val cardH = cardW / 0.665f
-        val faceHalf = cardW * 0.5f * kotlin.math.abs(c)
-        val edgeW = faceHalf * 2f + thickness * kotlin.math.abs(s)
-        val nearZ = if (showBack) -thickness.value / 2f else thickness.value / 2f
-        val shiftPx = nearZ * s * density
-        // Almost no perspective, so the edge has exactly the same height as the faces at every angle and tilt
-        val cameraPx = cardW.value * density * 30f
-        val cornerPx = 18f * density
-        val stock = androidx.compose.ui.graphics.lerp(Color(0xFFF1EAD8), card.rarity.primaryColor, 0.16f)
-        val shade = androidx.compose.ui.graphics.lerp(stock, Color.Black, 0.30f)
+    CardTurntable3D(
+        yawDegrees = -(angle + roll),
+        pitchDegrees = pitch,
+        stockColor = androidx.compose.ui.graphics.lerp(Color(0xFFF1EAD8), card.rarity.primaryColor, 0.16f),
+        thickness = 5.dp,
+        modifier = modifier,
+        front = { HolographicCardFace(card, Modifier, tiltState, interactiveTilt, compact, applyTilt = false) },
+        back = {
+            CardBackView(
+                rarityHint = card.rarity,
+                isMisprint = card.isMisprint,
+                showTeaserLabel = false
+            )
+        }
+    )
+}
 
-        // One container for edge + faces: it tilts as a single solid card
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .align(Alignment.Center)
-                .graphicsLayer {
-                    rotationX = pitch
-                    rotationY = roll
-                    cameraDistance = cameraPx
-                }
-        ) {
-            if (kotlin.math.abs(s) > 0.001f) {
-                Box(
-                    modifier = Modifier
-                        .size(width = edgeW, height = cardH)
-                        .clip(
-                            androidx.compose.foundation.shape.GenericShape { size, _ ->
-                                // same corner height as the faces; only the width of the corners shrinks with the strip
-                                val rx = minOf(cornerPx, size.width / 2f)
-                                val ry = minOf(cornerPx, size.height / 2f)
-                                addRoundRect(
-                                    androidx.compose.ui.geometry.RoundRect(
-                                        0f, 0f, size.width, size.height,
-                                        androidx.compose.ui.geometry.CornerRadius(rx, ry)
-                                    )
-                                )
-                            }
-                        )
-                        .drawBehind {
-                            drawRect(
-                                brush = Brush.horizontalGradient(listOf(shade, stock, stock, shade))
-                            )
-                            for (i in 1..7) {
-                                val x = size.width * i / 8f
-                                drawLine(
-                                    color = Color.Black.copy(alpha = 0.10f),
-                                    start = Offset(x, 0f),
-                                    end = Offset(x, size.height),
-                                    strokeWidth = 1f
-                                )
-                            }
-                        }
-                )
+/**
+ * Draws a card (front or back) as a solid 3D slab. The face is recorded once and projected with a perspective
+ * transform; the edge is built from the card's rounded outline with the same projection, so the edge always fits
+ * the faces exactly, at any spin and tilt.
+ */
+@Composable
+private fun CardTurntable3D(
+    yawDegrees: Float,
+    pitchDegrees: Float,
+    stockColor: Color,
+    thickness: Dp,
+    modifier: Modifier,
+    front: @Composable () -> Unit,
+    back: @Composable () -> Unit
+) {
+    val yaw = Math.toRadians(yawDegrees.toDouble()).toFloat()
+    val pitchRad = Math.toRadians(pitchDegrees.toDouble()).toFloat()
+    val cosY = kotlin.math.cos(yaw)
+    val sinY = kotlin.math.sin(yaw)
+    val cosP = kotlin.math.cos(pitchRad)
+    val sinP = kotlin.math.sin(pitchRad)
+    val facingFront = cosY * cosP >= 0f
+    val layer = androidx.compose.ui.graphics.rememberGraphicsLayer()
+
+    Box(
+        modifier = modifier.drawWithContent {
+            val w = size.width
+            val h = size.height
+            if (w < 2f || h < 2f) {
+                drawContent()
+                return@drawWithContent
+            }
+            layer.record(this, layoutDirection, androidx.compose.ui.unit.IntSize(w.toInt(), h.toInt())) {
+                this@drawWithContent.drawContent()
+            }
+            val cx = w / 2f
+            val cy = h / 2f
+            val camera = w * 3.2f
+            val half = thickness.toPx() / 2f
+            fun project(x: Float, y: Float, z: Float): Offset {
+                val x1 = x * cosY + z * sinY
+                val z1 = -x * sinY + z * cosY
+                val y2 = y * cosP - z1 * sinP
+                val z2 = y * sinP + z1 * cosP
+                val k = camera / (camera - z2)
+                return Offset(cx + x1 * k, cy + y2 * k)
             }
 
-            // The face turned toward the viewer, on top of the edge
-            Box(
-                modifier = Modifier.graphicsLayer {
-                    rotationY = angle
-                    cameraDistance = cameraPx
-                    translationX = shiftPx
+            // outline of the card: a rounded rectangle, with outward normals
+            val hw = w / 2f
+            val hh = h / 2f
+            val r = (18f * density).coerceAtMost(minOf(w, h) / 4f)
+            val outline = ArrayList<FloatArray>()
+            val seg = 6
+            fun arc(ax: Float, ay: Float, from: Double, to: Double) {
+                for (i in 0..seg) {
+                    val a = from + (to - from) * i / seg
+                    val c = kotlin.math.cos(a).toFloat()
+                    val s = kotlin.math.sin(a).toFloat()
+                    outline.add(floatArrayOf(ax + r * c, ay + r * s, c, s))
                 }
-            ) {
-                if (showBack) {
-                    Box(modifier = Modifier.graphicsLayer { rotationY = 180f }) {
-                        CardBackView(
-                            rarityHint = card.rarity,
-                            isMisprint = card.isMisprint,
-                            showTeaserLabel = false
-                        )
-                    }
+            }
+            arc(hw - r, -hh + r, -Math.PI / 2, 0.0)
+            arc(hw - r, hh - r, 0.0, Math.PI / 2)
+            arc(-hw + r, hh - r, Math.PI / 2, Math.PI)
+            arc(-hw + r, -hh + r, Math.PI, 3 * Math.PI / 2)
+
+            // the edge: visible side quads, far to near
+            class Side(val depth: Float, val path: Path, val color: Color, val p0: FloatArray, val p1: FloatArray)
+            val sides = ArrayList<Side>()
+            for (i in outline.indices) {
+                val p0 = outline[i]
+                val p1 = outline[(i + 1) % outline.size]
+                val nx = (p0[2] + p1[2]) / 2f
+                val ny = (p0[3] + p1[3]) / 2f
+                val nx1 = nx * cosY
+                val nz1 = -nx * sinY
+                val ny2 = ny * cosP - nz1 * sinP
+                val nz2 = ny * sinP + nz1 * cosP
+                if (nz2 <= 0.001f) continue
+                val mx = (p0[0] + p1[0]) / 2f
+                val my = (p0[1] + p1[1]) / 2f
+                val depth = my * sinP + (-mx * sinY) * cosP
+                val path = Path().apply {
+                    val a = project(p0[0], p0[1], half)
+                    val b = project(p1[0], p1[1], half)
+                    val c = project(p1[0], p1[1], -half)
+                    val d = project(p0[0], p0[1], -half)
+                    moveTo(a.x, a.y); lineTo(b.x, b.y); lineTo(c.x, c.y); lineTo(d.x, d.y); close()
+                }
+                val light = (nx1 * -0.35f + ny2 * -0.45f + nz2 * 0.82f).coerceIn(0f, 1f)
+                val shade = 0.70f + 0.34f * light
+                val color = Color(
+                    red = (stockColor.red * shade).coerceIn(0f, 1f),
+                    green = (stockColor.green * shade).coerceIn(0f, 1f),
+                    blue = (stockColor.blue * shade).coerceIn(0f, 1f)
+                )
+                sides.add(Side(depth, path, color, p0, p1))
+            }
+            sides.sortBy { it.depth }
+            for (sd in sides) {
+                drawPath(sd.path, sd.color)
+                drawPath(sd.path, sd.color, style = Stroke(width = 1f))
+                for (k in 1..3) {
+                    val zk = -half + 2f * half * k / 4f
+                    drawLine(
+                        color = Color.Black.copy(alpha = 0.10f),
+                        start = project(sd.p0[0], sd.p0[1], zk),
+                        end = project(sd.p1[0], sd.p1[1], zk),
+                        strokeWidth = 1f
+                    )
+                }
+            }
+
+            // the face turned toward the viewer
+            if (kotlin.math.abs(cosY * cosP) > 0.015f) {
+                val src = floatArrayOf(0f, 0f, w, 0f, w, h, 0f, h)
+                val dst = FloatArray(8)
+                val corners = if (facingFront) {
+                    arrayOf(
+                        floatArrayOf(-hw, -hh, half), floatArrayOf(hw, -hh, half),
+                        floatArrayOf(hw, hh, half), floatArrayOf(-hw, hh, half)
+                    )
                 } else {
-                    HolographicCardFace(card, Modifier, tiltState, interactiveTilt, compact, applyTilt = false)
+                    // seen from behind, the card's right side is on the viewer's left
+                    arrayOf(
+                        floatArrayOf(hw, -hh, -half), floatArrayOf(-hw, -hh, -half),
+                        floatArrayOf(-hw, hh, -half), floatArrayOf(hw, hh, -half)
+                    )
+                }
+                for (i in 0 until 4) {
+                    val o = project(corners[i][0], corners[i][1], corners[i][2])
+                    dst[i * 2] = o.x
+                    dst[i * 2 + 1] = o.y
+                }
+                val m = android.graphics.Matrix()
+                if (m.setPolyToPoly(src, 0, dst, 0, 4)) {
+                    drawIntoCanvas { canvas ->
+                        canvas.save()
+                        canvas.nativeCanvas.concat(m)
+                        this@drawWithContent.drawLayer(layer)
+                        canvas.restore()
+                    }
                 }
             }
         }
+    ) {
+        if (facingFront) front() else back()
     }
 }
 
@@ -445,6 +530,7 @@ private fun HolographicCardFace(
                     narrowMiniCard = narrowMiniCard,
                     translucentFullArt = true
                 )
+                CardStarsRow(card = card, compact = compact, narrowMiniCard = narrowMiniCard)
                 CardFooterRow(
                     card = card,
                     compact = compact,
@@ -562,14 +648,17 @@ private fun HolographicCardFace(
                             ),
                         verticalArrangement = Arrangement.SpaceBetween
                     ) {
-                        VoiceQuotePlaque(
-                            voiceQuote = voiceQuote,
-                            heroName = card.heroName,
-                            accentColor = card.rarity.primaryColor,
-                            compact = compact,
-                            narrowMiniCard = narrowMiniCard,
-                            translucentFullArt = false
-                        )
+                        Column {
+                            VoiceQuotePlaque(
+                                voiceQuote = voiceQuote,
+                                heroName = card.heroName,
+                                accentColor = card.rarity.primaryColor,
+                                compact = compact,
+                                narrowMiniCard = narrowMiniCard,
+                                translucentFullArt = false
+                            )
+                            CardStarsRow(card = card, compact = compact, narrowMiniCard = narrowMiniCard)
+                        }
                         CardFooterRow(
                             card = card,
                             compact = compact,
@@ -1208,7 +1297,7 @@ private fun CardFooterRow(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
-                modifier = Modifier.weight(1f).padding(end = 6.dp),
+                modifier = Modifier.padding(end = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 8.dp)
             ) {
@@ -1245,37 +1334,86 @@ private fun CardFooterRow(
                     )
                 }
             }
+            Spacer(modifier = Modifier.weight(1f))
             if (!narrowMiniCard) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 7.dp),
+                    horizontalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 5.dp),
                     modifier = Modifier
+                        .widthIn(max = if (compact) 70.dp else 150.dp)
                         .clip(RoundedCornerShape(999.dp))
                         .background(Color(0x66000000))
                         .border(if (compact) 0.8.dp else 1.4.dp, dotColor, RoundedCornerShape(999.dp))
                         .padding(
-                            horizontal = if (compact) 6.dp else 13.dp,
-                            vertical = if (compact) 1.5.dp else 5.dp
+                            horizontal = if (compact) 5.dp else 9.dp,
+                            vertical = if (compact) 1.dp else 3.dp
                         )
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(if (compact) 4.dp else 9.dp)
+                            .size(if (compact) 3.dp else 6.dp)
                             .clip(CircleShape)
                             .background(dotColor)
                     )
                     Text(
                         text = card.role.ifBlank { "Hero" },
                         style = MaterialTheme.typography.labelMedium.copy(
-                            fontSize = if (compact) 8.5.sp else 15.sp,
+                            fontSize = if (compact) 7.sp else 12.sp,
                             fontWeight = FontWeight.SemiBold
                         ),
                         color = Color.White,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
         }
+    }
+}
+
+/** One gold star per rarity tier, centred under the quote with fading lines either side. */
+@Composable
+private fun CardStarsRow(card: OwnedCard, compact: Boolean, narrowMiniCard: Boolean) {
+    val rarity = card.rarity
+    val shadow = androidx.compose.ui.text.TextStyle(
+        shadow = androidx.compose.ui.graphics.Shadow(
+            color = Color.Black.copy(alpha = 0.6f),
+            offset = Offset(0f, 2f),
+            blurRadius = 4f
+        )
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = if (compact) 2.dp else 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(1.dp)
+                .background(Brush.horizontalGradient(listOf(Color.Transparent, rarity.primaryColor.copy(alpha = 0.8f))))
+        )
+        Text(
+            text = "★".repeat(rarity.tierRank),
+            color = StudioGoldBright,
+            style = shadow,
+            fontSize = when {
+                narrowMiniCard -> 6.sp
+                compact -> 8.sp
+                else -> 17.sp
+            },
+            letterSpacing = if (compact) 1.sp else 3.sp,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = if (compact) 4.dp else 10.dp)
+        )
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(1.dp)
+                .background(Brush.horizontalGradient(listOf(rarity.primaryColor.copy(alpha = 0.8f), Color.Transparent)))
+        )
     }
 }
 
@@ -1337,30 +1475,6 @@ private fun CardTopBar(
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 maxLines = 2
             )
-        }
-
-        // star pill: one gold star per rarity tier
-        if (!narrowMiniCard) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(end = badgeW + (if (compact) 3.dp else 6.dp), top = pad)
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(Color(0x8C000000))
-                    .border(if (compact) 0.6.dp else 1.dp, StudioGoldBright.copy(alpha = 0.35f), RoundedCornerShape(999.dp))
-                    .padding(
-                        horizontal = if (compact) 4.dp else 11.dp,
-                        vertical = if (compact) 1.dp else 4.dp
-                    )
-            ) {
-                Text(
-                    text = "★".repeat(rarity.tierRank),
-                    color = StudioGoldBright,
-                    fontSize = if (compact) 6.sp else 12.sp,
-                    letterSpacing = if (compact) 0.sp else 1.sp,
-                    maxLines = 1
-                )
-            }
         }
 
         // rarity logo tab (our own emblem)
@@ -1754,11 +1868,6 @@ fun CardBackView(
     }
     val shape = RoundedCornerShape(18.dp)
     val accent = CollectorTheme.colors.accentPrimary
-    // The card back's white field takes the colour of the pack it came from (or the rarity when there is no pack)
-    val fieldBase = packColor
-        ?: LocalPackBackColor.current
-        ?: androidx.compose.ui.graphics.lerp(rarityHint.primaryColor, Color.Black, 0.45f)
-
     Box(
         modifier = modifier
             .aspectRatio(0.665f)
@@ -1769,42 +1878,29 @@ fun CardBackView(
                 spotColor = Color.Black.copy(alpha = 0.45f)
             )
             .clip(shape)
-            .background(fieldBase),
+            .background(Color(0xFF0B0812)),
         contentAlignment = Alignment.Center
     ) {
-        // the pack colour, shaded softly so it has depth like printed card stock
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            androidx.compose.ui.graphics.lerp(fieldBase, Color.White, 0.14f),
-                            fieldBase,
-                            androidx.compose.ui.graphics.lerp(fieldBase, Color.Black, 0.22f)
-                        )
-                    )
-                )
+        // The back is the pack's own design: same gold frame, M emblem and lightning as the booster pack
+        Image(
+            painter = painterResource(id = R.drawable.card_back_art),
+            contentDescription = "Card back, same design as the pack",
+            contentScale = ContentScale.FillBounds,
+            modifier = Modifier.fillMaxSize()
         )
+        // soft diagonal sheen so it catches the light like foil
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     Brush.linearGradient(
                         listOf(
-                            Color.White.copy(alpha = 0.13f),
+                            Color.White.copy(alpha = 0.10f),
                             Color.Transparent,
-                            Color.White.copy(alpha = 0.06f)
+                            Color.White.copy(alpha = 0.05f)
                         )
                     )
                 )
-        )
-        // the printed back: gold frame, M logo and MOBA CARDS (the white area of the print is transparent)
-        Image(
-            painter = painterResource(id = R.drawable.card_back_art),
-            contentDescription = "MOBA CARDS card back",
-            contentScale = ContentScale.FillBounds,
-            modifier = Modifier.fillMaxSize()
         )
 
         if (showTeaserLabel) {
