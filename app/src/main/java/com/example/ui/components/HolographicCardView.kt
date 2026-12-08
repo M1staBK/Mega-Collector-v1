@@ -152,7 +152,6 @@ private fun CardTurntable3D(
     val cosP = kotlin.math.cos(pitchRad)
     val sinP = kotlin.math.sin(pitchRad)
     val facingFront = cosY * cosP >= 0f
-    val layer = androidx.compose.ui.graphics.rememberGraphicsLayer()
 
     Box(
         modifier = modifier.drawWithContent {
@@ -161,9 +160,6 @@ private fun CardTurntable3D(
             if (w < 2f || h < 2f) {
                 drawContent()
                 return@drawWithContent
-            }
-            layer.record(this, layoutDirection, androidx.compose.ui.unit.IntSize(w.toInt(), h.toInt())) {
-                this@drawWithContent.drawContent()
             }
             val cx = w / 2f
             val cy = h / 2f
@@ -267,10 +263,11 @@ private fun CardTurntable3D(
                 }
                 val m = android.graphics.Matrix()
                 if (m.setPolyToPoly(src, 0, dst, 0, 4)) {
+                    // draw the card itself straight through the perspective transform
                     drawIntoCanvas { canvas ->
                         canvas.save()
                         canvas.nativeCanvas.concat(m)
-                        this@drawWithContent.drawLayer(layer)
+                        this@drawWithContent.drawContent()
                         canvas.restore()
                     }
                 }
