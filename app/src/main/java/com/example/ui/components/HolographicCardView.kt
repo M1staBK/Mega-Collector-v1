@@ -124,7 +124,8 @@ fun HolographicCardView(
             CardBackView(
                 rarityHint = card.rarity,
                 isMisprint = card.isMisprint,
-                showTeaserLabel = false
+                showTeaserLabel = false,
+                seedKey = "${card.catalogId}|${card.serialCode}|${card.instanceId}"
             )
         }
     )
@@ -1836,8 +1837,19 @@ fun RarityLogoSymbol(
     }
 }
 
-/** The colour of the pack the cards on screen came from; card backs use it to fill their white field. */
-val LocalPackBackColor = androidx.compose.runtime.compositionLocalOf<Color?> { null }
+/** The pack theme of the cards on screen (pack opening); card backs use it so they match the pack. */
+val LocalPackBackTheme = androidx.compose.runtime.compositionLocalOf<com.example.model.PackSatinTheme?> { null }
+
+private fun cardBackRes(themeId: String): Int = when (themeId) {
+    "azure_silk" -> R.drawable.card_back_azure_silk
+    "rose_champagne" -> R.drawable.card_back_rose_champagne
+    "emerald_foil" -> R.drawable.card_back_emerald_foil
+    "amethyst_velvet" -> R.drawable.card_back_amethyst_velvet
+    "ruby_crimson" -> R.drawable.card_back_ruby_crimson
+    "amber_sunburst" -> R.drawable.card_back_amber_sunburst
+    "moonlight_platinum" -> R.drawable.card_back_moonlight_platinum
+    else -> R.drawable.card_back_art
+}
 
 @Composable
 fun CardBackView(
@@ -1845,7 +1857,8 @@ fun CardBackView(
     isMisprint: Boolean,
     modifier: Modifier = Modifier,
     showTeaserLabel: Boolean = true,
-    packColor: Color? = null
+    packTheme: com.example.model.PackSatinTheme? = null,
+    seedKey: String? = null
 ) {
     val infiniteTransition = rememberInfiniteTransition(label = "card_back_glow")
     val pulse by infiniteTransition.animateFloat(
@@ -1865,6 +1878,12 @@ fun CardBackView(
     }
     val shape = RoundedCornerShape(18.dp)
     val accent = CollectorTheme.colors.accentPrimary
+    // Pack opening: the colour of the pack being opened. Anywhere else (your collection) there is no pack,
+    // so every card gets its own stable pack colour, like cards that came from many different packs.
+    val allThemes = com.example.model.PackSatinTheme.ALL
+    val backTheme = packTheme
+        ?: LocalPackBackTheme.current
+        ?: allThemes[Math.floorMod((seedKey ?: rarityHint.name).hashCode(), allThemes.size)]
     Box(
         modifier = modifier
             .aspectRatio(0.665f)
@@ -1880,7 +1899,7 @@ fun CardBackView(
     ) {
         // The back is the pack's own design: same gold frame, M emblem and lightning as the booster pack
         Image(
-            painter = painterResource(id = R.drawable.card_back_art),
+            painter = painterResource(id = cardBackRes(backTheme.id)),
             contentDescription = "Card back, same design as the pack",
             contentScale = ContentScale.FillBounds,
             modifier = Modifier.fillMaxSize()

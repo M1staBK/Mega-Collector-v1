@@ -197,9 +197,9 @@ fun PackOpeningScreen(
     onClose: () -> Unit
 ) {
     // Card backs in this screen fill their white field with the colour of the pack being opened
-    val packBackColor = themeForPack(session.wrapperTheme, session.currentPackIndex).baseColor
+    val packBackTheme = themeForPack(session.wrapperTheme, session.currentPackIndex)
     androidx.compose.runtime.CompositionLocalProvider(
-        com.example.ui.components.LocalPackBackColor provides packBackColor
+        com.example.ui.components.LocalPackBackTheme provides packBackTheme
     ) {
         PackOpeningScreenContent(
         session = session,
@@ -1644,7 +1644,7 @@ private fun PackTearStage(
                                 rarityHint = SkinRarity.COMMON,
                                 isMisprint = false,
                                 showTeaserLabel = false,
-                                packColor = satinTheme.baseColor,
+                                packTheme = satinTheme,
                                 modifier = Modifier
                                     .align(Alignment.TopCenter)
                                     // narrower than the pouch, so the edges don't show past its sides

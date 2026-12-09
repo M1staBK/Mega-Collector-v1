@@ -152,11 +152,39 @@ class CollectorRepository(
                     }.awaitAll()
                 }
 
-                // Last pass, one hero at a time, for heroes the site turned away above
-                for ((index, hero) in missedHeroes.withIndex()) {
-                    onProgress(collectedById.size, "Retrying ${hero.name} (${index + 1}/${missedHeroes.size})...")
-                    delay(1_500L)
-                    fetchHeroSkins(hero).forEach { mergeSkin(collectedById, it) }
+                // Retry rounds, one hero at a time, for heroes the site turned away above (3 rounds, slower each time)
+                var stillMissing: List<ParsedHeroRef> = missedHeroes.toList()
+                for (round in 1..3) {
+                    if (stillMissing.isEmpty()) break
+                    val next = ArrayList<ParsedHeroRef>()
+                    for ((index, hero) in stillMissing.withIndex()) {
+                        onProgress(
+                            collectedById.size,
+                            "Retrying ${hero.name} (${index + 1}/${stillMissing.size}, round $round)..."
+                        )
+                        delay(1_500L * round)
+                        val skins = fetchHeroSkins(hero)
+                        if (skins.isEmpty()) next.add(hero) else skins.forEach { mergeSkin(collectedById, it) }
+                    }
+                    stillMissing = next
+                }
+
+                // Safety net: any hero from the roster that still has no skins is looked for in the full skin list,
+                // which names the hero on every skin, so a hero whose own page fails is not left out of the dex
+                val knownHeroes = collectedById.values.map { heroKey(it.heroName) }.toSet()
+                val absent = heroList.filter { heroKey(it.name) !in knownHeroes }
+                if (absent.isNotEmpty()) {
+                    onProgress(collectedById.size, "Looking for ${absent.size} missing heroes in the full skin list...")
+                    for (page in 2..25) {
+                        val raw = runCatching {
+                            MlbbDexClient.api.getSkinsPage(limit = 100, page = page).string()
+                        }.getOrNull() ?: break
+                        val parsedPage = SkinJsonParser.parseSkinsPage(raw)
+                        if (parsedPage.items.isEmpty()) break
+                        parsedPage.items.forEach { mergeSkin(collectedById, it) }
+                        if (parsedPage.hasNextPage == false) break
+                        delay(200L)
+                    }
                 }
             }
 
@@ -192,19 +220,27 @@ class CollectorRepository(
         }
     }
 
-    /** One hero's skins from mlbbdex, tried 3 times; empty when the site never answered. */
+    /** Letters and digits only, lower case: "Yi Sun-shin" and "yi sun shin" are the same hero. */
+    private fun heroKey(name: String): String = name.lowercase().filter { it.isLetterOrDigit() }
+
+    /** One hero's skins from mlbbdex: the listed slug tried 3 times, then a name-based slug; empty when nothing answered. */
     private suspend fun fetchHeroSkins(hero: ParsedHeroRef): List<SkinCatalogItem> {
-        for (attempt in 0 until 3) {
-            if (attempt > 0) delay(2_000L * attempt)
-            val rawDetail = runCatching {
-                MlbbDexClient.api.getHeroDetail(hero.slug).string()
-            }.getOrNull() ?: continue
-            val parsed = SkinJsonParser.parseHeroDetailSkins(
-                rawJson = rawDetail,
-                fallbackHeroName = hero.name,
-                fallbackRole = hero.role
-            )
-            if (parsed.isNotEmpty()) return parsed
+        val nameSlug = hero.name.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
+        val slugs = listOf(hero.slug, nameSlug).filter { it.isNotBlank() }.distinct()
+        for ((slugIndex, slug) in slugs.withIndex()) {
+            val attempts = if (slugIndex == 0) 3 else 2
+            for (attempt in 0 until attempts) {
+                if (attempt > 0) delay(2_000L * attempt)
+                val rawDetail = runCatching {
+                    MlbbDexClient.api.getHeroDetail(slug).string()
+                }.getOrNull() ?: continue
+                val parsed = SkinJsonParser.parseHeroDetailSkins(
+                    rawJson = rawDetail,
+                    fallbackHeroName = hero.name,
+                    fallbackRole = hero.role
+                )
+                if (parsed.isNotEmpty()) return parsed
+            }
         }
         return emptyList()
     }

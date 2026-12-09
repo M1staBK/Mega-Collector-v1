@@ -1035,7 +1035,7 @@ class PlayerPreferencesStore(private val context: Context) {
     }
 
     companion object {
-        const val CURRENT_CATALOG_SCHEMA_VERSION = 3
+        const val CURRENT_CATALOG_SCHEMA_VERSION = 4
         const val CURRENT_FRESH_START_VERSION = 1
     }
 }
