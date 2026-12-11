@@ -1389,6 +1389,8 @@ private fun PackTearStage(
             val dt = if (last == 0L) 0.016f else ((now - last) / 1_000_000_000f).coerceIn(0.001f, 0.05f)
             last = now
             if (!fingerDown || tornCommitted || tearPath.direction == 0) {
+                // finger lifted: the rip sound stops right away (not while the pack is flying off after the commit)
+                if (!tornCommitted && smoothSpeed != 0f) onTearRipSpeed(0f)
                 smoothSpeed = 0f
                 continue
             }
@@ -1402,7 +1404,7 @@ private fun PackTearStage(
                 tearAnim.snapTo((next * 0.8f).coerceIn(0f, 1f))
             }
             val speed = (tearPath.front - before) / dt
-            smoothSpeed += (speed - smoothSpeed) * (1f - exp(-dt * 14f))
+            smoothSpeed += (speed - smoothSpeed) * (1f - exp(-dt * 26f))
             onTearRipSpeed(smoothSpeed)
             if (tearPath.front >= 0.98f) commitTear()
         }

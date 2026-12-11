@@ -33,6 +33,7 @@ fun VaultScreen(
         CosmeticCatalog.binderById(uiState.wallet.equippedBinderId)
     }
     var selected by remember { mutableStateOf("ALL") }
+    var searchQuery by remember { mutableStateOf("") }
 
     // One copy of each card (the best one), rarest first
     val unique = remember(uiState.ownedCards) {
@@ -84,6 +85,15 @@ fun VaultScreen(
         }
     }
 
+    // Search: every word must be found in the skin name, hero, role or rarity
+    val filtered = remember(shown, searchQuery) {
+        val words = searchQuery.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (words.isEmpty()) shown else shown.filter { card ->
+            val fields = listOf(card.skinName, card.heroName, card.role, card.rarity.displayName).map { it.lowercase() }
+            words.all { word -> fields.any { it.contains(word) } }
+        }
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -91,7 +101,9 @@ fun VaultScreen(
     ) {
         PremiumBinder(
             binder = binder,
-            cards = shown,
+            cards = filtered,
+            searchQuery = searchQuery,
+            onSearchQueryChange = { searchQuery = it },
             totalCollected = unique.size,
             bookmarks = bookmarks,
             selectedBookmark = selected,

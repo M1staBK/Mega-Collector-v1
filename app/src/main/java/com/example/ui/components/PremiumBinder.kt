@@ -1,5 +1,14 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -92,6 +101,7 @@ private const val CARDS_PER_PAGE = 4
  * and bookmarks on the right edge. Drag a page (or use the arrows) and it swings over the rings
  * and away off the left edge of the screen, revealing the next page.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun PremiumBinder(
     binder: CardBinderDesign,
@@ -102,7 +112,9 @@ fun PremiumBinder(
     onSelectBookmark: (String) -> Unit,
     onInspectCard: (Long) -> Unit,
     onButtonClickSfx: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    searchQuery: String = "",
+    onSearchQueryChange: (String) -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
@@ -121,6 +133,9 @@ fun PremiumBinder(
 
     var cur by remember { mutableStateOf(0) }
     val flip = remember { Animatable(0f) }
+    var searchOpen by remember { mutableStateOf(searchQuery.isNotBlank()) }
+    var jumpOpen by remember { mutableStateOf(false) }
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
 
     // Load the pictures of the pages around the current one ahead of time.
     LaunchedEffect(cur, pages) {
@@ -139,6 +154,21 @@ fun PremiumBinder(
     LaunchedEffect(selectedBookmark) {
         flip.snapTo(0f)
         if (cur > 0) cur = 1
+    }
+
+    // Typing in the search opens the binder on the first matching page
+    LaunchedEffect(searchQuery) {
+        flip.snapTo(0f)
+        if (searchQuery.isNotBlank() || cur > 0) cur = 1
+    }
+
+    fun jumpTo(page: Int) {
+        if (flip.value != 0f) return
+        onButtonClickSfx()
+        scope.launch {
+            flip.snapTo(0f)
+            cur = page.coerceIn(0, lastLeaf)
+        }
     }
 
     fun goNext() {
@@ -196,18 +226,49 @@ fun PremiumBinder(
                     .padding(horizontal = 18.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = binder.name,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = titleColor
+                if (searchOpen) {
+                    BinderSearchField(
+                        query = searchQuery,
+                        onQueryChange = onSearchQueryChange,
+                        textColor = titleColor,
+                        hintColor = subColor,
+                        accent = accent,
+                        modifier = Modifier.weight(1f)
                     )
-                    Text(
-                        text = "${activeMark?.label ?: "ALL"}  •  ${cards.size} cards  •  $totalCollected collected",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = subColor
-                    )
+                } else {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = binder.name,
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = titleColor
+                        )
+                        Text(
+                            text = "${activeMark?.label ?: "ALL"}  •  ${cards.size} cards  •  $totalCollected collected",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = subColor
+                        )
+                    }
                 }
+                Icon(
+                    imageVector = if (searchOpen) Icons.Default.Close else Icons.Default.Search,
+                    contentDescription = if (searchOpen) "Close search" else "Search cards",
+                    tint = accent,
+                    modifier = Modifier
+                        .padding(horizontal = 4.dp)
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .clickable {
+                            onButtonClickSfx()
+                            if (searchOpen) {
+                                onSearchQueryChange("")
+                                searchOpen = false
+                            } else {
+                                searchOpen = true
+                            }
+                        }
+                        .padding(8.dp)
+                        .testTag("binder_search_toggle")
+                )
                 if (cur > 0) {
                     Text(
                         text = "Close binder",
@@ -403,50 +464,108 @@ fun PremiumBinder(
                             )
                         }
                     }
+
+                    if (cards.isEmpty() && searchQuery.isNotBlank()) {
+                        Text(
+                            text = "No cards match \u201C${searchQuery.trim()}\u201D",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = titleColor,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .padding(horizontal = 48.dp)
+                                .zIndex(3000f)
+                        )
+                    }
                 }
             }
 
             // ------------------------------------------------------ controls
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                IconButton(
-                    onClick = { goPrevious() },
-                    enabled = cur > 0,
-                    modifier = Modifier.testTag("binder_prev")
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Icon(
-                        Icons.Default.ChevronLeft,
-                        contentDescription = "Previous page",
-                        tint = if (cur > 0) controlColor else controlColor.copy(alpha = 0.25f),
-                        modifier = Modifier.size(32.dp)
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .combinedClickable(
+                                onClick = { goPrevious() },
+                                onLongClick = {
+                                    if (pageCount > 0) {
+                                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                        jumpOpen = true
+                                    }
+                                }
+                            )
+                            .testTag("binder_prev")
+                    ) {
+                        Icon(
+                            Icons.Default.ChevronLeft,
+                            contentDescription = "Previous page (hold to jump to a page)",
+                            tint = if (cur > 0) controlColor else controlColor.copy(alpha = 0.25f),
+                            modifier = Modifier.size(32.dp)
+                        )
+                    }
+                    Text(
+                        text = when {
+                            cur == 0 -> if (totalCollected == 0) "Open a pack to fill your binder" else "Tap the cover to open"
+                            cur >= lastLeaf -> "End of binder"
+                            else -> "Page $cur of ${maxOf(pageCount, 1)}"
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                        color = subColor,
+                        textAlign = TextAlign.Center
                     )
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .combinedClickable(
+                                onClick = { goNext() },
+                                onLongClick = {
+                                    if (pageCount > 0) {
+                                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                        jumpOpen = true
+                                    }
+                                }
+                            )
+                            .testTag("binder_next")
+                    ) {
+                        Icon(
+                            Icons.Default.ChevronRight,
+                            contentDescription = "Next page (hold to jump to a page)",
+                            tint = if (cur < lastLeaf) controlColor else controlColor.copy(alpha = 0.25f),
+                            modifier = Modifier.size(32.dp)
+                        )
+                    }
                 }
-                Text(
-                    text = when {
-                        cur == 0 -> if (totalCollected == 0) "Open a pack to fill your binder" else "Tap the cover to open"
-                        cur >= lastLeaf -> "End of binder"
-                        else -> "Page $cur of ${maxOf(pageCount, 1)}"
-                    },
-                    style = MaterialTheme.typography.labelLarge,
-                    color = subColor,
-                    textAlign = TextAlign.Center
-                )
-                IconButton(
-                    onClick = { goNext() },
-                    enabled = cur < lastLeaf,
-                    modifier = Modifier.testTag("binder_next")
-                ) {
-                    Icon(
-                        Icons.Default.ChevronRight,
-                        contentDescription = "Next page",
-                        tint = if (cur < lastLeaf) controlColor else controlColor.copy(alpha = 0.25f),
-                        modifier = Modifier.size(32.dp)
-                    )
+
+                // Hold an arrow: every page as a shortcut number
+                if (jumpOpen && pageCount > 0) {
+                    androidx.compose.ui.window.Popup(
+                        popupPositionProvider = AboveCenterPositionProvider,
+                        onDismissRequest = { jumpOpen = false },
+                        properties = androidx.compose.ui.window.PopupProperties(focusable = true)
+                    ) {
+                        PageJumpPad(
+                            pageCount = pageCount,
+                            current = cur,
+                            dark = dark,
+                            accent = accent,
+                            textColor = controlColor,
+                            onPick = { page ->
+                                jumpOpen = false
+                                jumpTo(page)
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -781,5 +900,160 @@ private fun BookmarkTab(
                 .padding(start = 4.dp)
                 .rotate(90f)
         )
+    }
+}
+
+private object AboveCenterPositionProvider : androidx.compose.ui.window.PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: androidx.compose.ui.unit.IntRect,
+        windowSize: androidx.compose.ui.unit.IntSize,
+        layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+        popupContentSize: androidx.compose.ui.unit.IntSize
+    ): IntOffset {
+        val x = (anchorBounds.center.x - popupContentSize.width / 2)
+            .coerceIn(12, (windowSize.width - popupContentSize.width - 12).coerceAtLeast(12))
+        val y = (anchorBounds.top - popupContentSize.height - 8).coerceAtLeast(12)
+        return IntOffset(x, y)
+    }
+}
+
+/** The pop-up of page numbers: tap one to jump straight to that page. */
+@Composable
+private fun PageJumpPad(
+    pageCount: Int,
+    current: Int,
+    dark: Boolean,
+    accent: Color,
+    textColor: Color,
+    onPick: (Int) -> Unit
+) {
+    val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState(
+        initialFirstVisibleItemIndex = (((current - 1).coerceAtLeast(0)) / 5 * 5 - 5).coerceAtLeast(0)
+    )
+    Column(
+        modifier = Modifier
+            .width(292.dp)
+            .shadow(14.dp, RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(20.dp))
+            .background(if (dark) Color(0xFF1B1D2B) else Color(0xFFFFFCF5))
+            .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(20.dp))
+            .padding(12.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Jump to page",
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                color = textColor,
+                modifier = Modifier.weight(1f)
+            )
+            listOf("Cover" to 0, "End" to pageCount + 1).forEach { (label, target) ->
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    color = accent,
+                    modifier = Modifier
+                        .padding(start = 6.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .border(1.dp, accent.copy(alpha = 0.5f), RoundedCornerShape(999.dp))
+                        .clickable { onPick(target) }
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                )
+            }
+        }
+        androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+            columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(5),
+            state = gridState,
+            modifier = Modifier.heightIn(max = 236.dp)
+        ) {
+            items(pageCount) { index ->
+                val page = index + 1
+                val selected = page == current
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .padding(3.dp)
+                        .aspectRatio(1.15f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (selected) accent else accent.copy(alpha = 0.12f))
+                        .clickable { onPick(page) }
+                ) {
+                    Text(
+                        text = page.toString(),
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        color = if (selected) (if (dark) Color.Black else Color.White) else textColor
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BinderSearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    textColor: Color,
+    hintColor: Color,
+    accent: Color,
+    modifier: Modifier = Modifier
+) {
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    Row(
+        modifier = modifier
+            .height(40.dp)
+            .clip(RoundedCornerShape(999.dp))
+            .background(textColor.copy(alpha = 0.08f))
+            .border(1.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(999.dp))
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = Icons.Default.Search,
+            contentDescription = null,
+            tint = accent,
+            modifier = Modifier.size(18.dp)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Box(modifier = Modifier.weight(1f)) {
+            if (query.isEmpty()) {
+                Text(
+                    text = "Search skin or hero",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = hintColor
+                )
+            }
+            androidx.compose.foundation.text.BasicTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodyMedium.copy(color = textColor),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(accent),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                    imeAction = androidx.compose.ui.text.input.ImeAction.Search
+                ),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(
+                    onSearch = { focusManager.clearFocus() }
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(focus)
+                    .testTag("binder_search_field")
+            )
+        }
+        if (query.isNotEmpty()) {
+            Icon(
+                imageVector = Icons.Default.Close,
+                contentDescription = "Clear search",
+                tint = hintColor,
+                modifier = Modifier
+                    .size(18.dp)
+                    .clickable { onQueryChange("") }
+            )
+        }
     }
 }

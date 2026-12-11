@@ -13,6 +13,8 @@ import android.graphics.PorterDuffXfermode
 import android.graphics.RadialGradient
 import android.graphics.Shader
 import android.graphics.drawable.BitmapDrawable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -314,18 +316,21 @@ object GeneratedArtCache {
     }
 }
 
-/** The saved filled-in picture for a skin (built in the background the first time), or null until it exists. */
+/**
+ * The saved filled-in picture for a skin (built in the background the first time), or null until it exists.
+ * The state is keyed by the picture's address, so when a slot is reused for another card (binder page or filter
+ * change) it never keeps showing the previous card's art.
+ */
 @Composable
 fun rememberGeneratedArt(url: String, enabled: Boolean): File? {
     val context = LocalContext.current
-    val state = produceState<File?>(
-        initialValue = if (enabled && url.isNotBlank()) GeneratedArtCache.existing(context, url) else null,
-        key1 = url,
-        key2 = enabled
-    ) {
-        if (enabled && url.isNotBlank() && value == null) {
-            value = GeneratedArtCache.ensure(context, url)
+    var file by remember(url, enabled) {
+        mutableStateOf(if (enabled && url.isNotBlank()) GeneratedArtCache.existing(context, url) else null)
+    }
+    LaunchedEffect(url, enabled) {
+        if (enabled && url.isNotBlank() && file == null) {
+            file = GeneratedArtCache.ensure(context, url)
         }
     }
-    return state.value
+    return file
 }

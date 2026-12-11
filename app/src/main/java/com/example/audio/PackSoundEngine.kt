@@ -93,24 +93,56 @@ class PackSoundEngine(context: Context) {
     @Volatile
     private var lastTearShotMs: Long = 0L
 
-    /** Starts the looping foil-rip sound that follows the finger while a pack is being torn. */
+    @Volatile
+    private var tearPaused: Boolean = true
+    private var tearJitterRate: Float = 0f
+    private var tearJitterVol: Float = 0f
+    private var lastJitterMs: Long = 0L
+
+    /** Starts the looping foil-rip sound that follows the finger while a pack is being torn (silent until the finger moves). */
     fun startTearRip() {
         if (isMuted || !isLoaded || tearRipLoopId == 0 || tearRipStream != 0) return
         tearRipStream = soundPool.play(tearRipLoopId, 0f, 0f, 4, -1, 1.0f)
+        tearPaused = false
         lastRipActiveMs = System.currentTimeMillis()
     }
 
-    /** [speed] = how fast the tear front moves, in pack widths per second. 0 = finger paused = silence. */
+    /**
+     * [speed] = how fast the tear front moves, in pack widths per second. A paused or barely moving finger makes NO
+     * sound: the clip is paused right away. While tearing, the pitch and volume wobble a little every ~0.1 s so the
+     * short recorded loop is much harder to notice.
+     */
     fun updateTearRip(speed: Float) {
         val stream = tearRipStream
         if (stream == 0) return
         val n = (speed / 3.0f).coerceIn(0f, 1f)
-        val audible = !isMuted && n >= 0.03f
-        val vol = if (audible) 0.18f + 0.72f * n.pow(0.7f) else 0f
-        val rate = (0.92f + 0.28f * n).coerceIn(0.5f, 2.0f)
+        // a little hysteresis so it does not flutter on and off at the threshold
+        val gate = if (tearPaused) 0.16f else 0.10f
+        val audible = !isMuted && n >= gate
+        if (!audible) {
+            if (!tearPaused) {
+                soundPool.setVolume(stream, 0f, 0f)
+                soundPool.pause(stream)
+                tearPaused = true
+            }
+            return
+        }
+        val now = System.currentTimeMillis()
+        if (now - lastJitterMs > 110L) {
+            lastJitterMs = now
+            tearJitterRate = (Random.nextFloat() - 0.5f) * 0.18f
+            tearJitterVol = (Random.nextFloat() - 0.5f) * 0.20f
+        }
+        val level = ((n - 0.10f) / 0.90f).coerceIn(0f, 1f)
+        val vol = ((0.14f + 0.76f * level.pow(0.65f)) * (1f + tearJitterVol)).coerceIn(0f, 1f)
+        val rate = ((0.92f + 0.28f * n) * (1f + tearJitterRate)).coerceIn(0.5f, 2.0f)
         soundPool.setVolume(stream, vol, vol)
         soundPool.setRate(stream, rate)
-        if (audible) lastRipActiveMs = System.currentTimeMillis()
+        if (tearPaused) {
+            soundPool.resume(stream)
+            tearPaused = false
+        }
+        lastRipActiveMs = now
     }
 
     fun stopTearRip() {
@@ -119,6 +151,7 @@ class PackSoundEngine(context: Context) {
             soundPool.stop(stream)
             tearRipStream = 0
         }
+        tearPaused = true
     }
 
     /**
