@@ -354,9 +354,10 @@ fun BinderCoverPreview(
     previewCards: List<com.example.model.OwnedCard> = emptyList()
 ) {
     val palette = CollectorTheme.colors
-    val primary = if (binder.id == CosmeticCatalog.DEFAULT_BINDER_ID) palette.buttonPrimary else binder.coverPrimary
-    val secondary = if (binder.id == CosmeticCatalog.DEFAULT_BINDER_ID) palette.abyss else binder.coverSecondary
-    val trim = if (binder.id == CosmeticCatalog.DEFAULT_BINDER_ID) palette.accentPrimary else binder.trimGold
+    // every binder, the default one included, keeps its OWN colours (not the app theme colour)
+    val primary = binder.coverPrimary
+    val secondary = binder.coverSecondary
+    val trim = binder.trimGold
 
     Box(
         modifier = modifier
@@ -489,7 +490,8 @@ fun VaultBinderBannerFrame(
     content: @Composable () -> Unit
 ) {
     val palette = CollectorTheme.colors
-    val isDefault = binder.id == CosmeticCatalog.DEFAULT_BINDER_ID
+    // the default binder keeps its own colours too, so it no longer follows the app theme
+    val isDefault = false
     val primary = if (isDefault) palette.frostSurface else binder.coverPrimary
     val secondary = if (isDefault) palette.cardSurface else binder.coverSecondary
     val trim = if (isDefault) palette.glassHighlight else binder.trimGold
